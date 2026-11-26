@@ -19,6 +19,7 @@ class Project extends Model
         'subscription_status',
         'status',
         'notes',
+        'contract_text',
         'start_date',
         'deadline',
         'ended_at',
@@ -289,6 +290,11 @@ class Project extends Model
     public function getOwnerProfitShareAttribute()
     {
         return round($this->net_profit * $this->owner_share_percent / 100, 2);
+    }
+
+    public function messages()
+    {
+        return $this->hasMany(ProjectMessage::class)->orderBy('created_at');
     }
 
     public function payments()

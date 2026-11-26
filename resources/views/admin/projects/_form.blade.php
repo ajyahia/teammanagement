@@ -138,6 +138,10 @@
         <label class="form-label">{{ __('Project Notes / Requirements') }}</label>
         <textarea name="notes" class="form-control" rows="2">{{ old('notes', $project?->notes) }}</textarea>
     </div>
+    <div class="form-group span-full">
+        <label class="form-label">{{ __('Contract') }}</label>
+        <textarea name="contract_text" class="form-control" rows="5">{{ old('contract_text', $project?->contract_text) }}</textarea>
+    </div>
 </div>
 
 <div class="project-form-actions">

@@ -52,6 +52,30 @@ Route::middleware('auth:client')->prefix('client')->name('client.')->group(funct
     Route::get('/dashboard', [ClientDashboardController::class, 'index'])->name('dashboard');
     Route::get('/projects', [ClientProjectController::class, 'index'])->name('projects.index');
     Route::get('/projects/{project}', [ClientProjectController::class, 'show'])->name('projects.show');
+    Route::get('/projects/{project}/{section}', [ClientProjectController::class, 'show'])->whereIn('section', ['payments', 'contract'])->name('projects.section');
+    Route::get('/profile', [\App\Http\Controllers\Client\ClientProfileController::class, 'edit'])->name('profile.edit');
+    Route::put('/profile', [\App\Http\Controllers\Client\ClientProfileController::class, 'update'])->name('profile.update');
+    Route::get('/messages', [ClientProjectController::class, 'messages'])->name('messages.index');
+    Route::get('/projects/{project}/messages', [ClientProjectController::class, 'projectMessages'])->name('projects.messages.show');
+    Route::post('/projects/{project}/messages', [ClientProjectController::class, 'storeMessage'])->name('projects.messages.store');
+});
+
+// Partner Portal
+Route::middleware('guest:partner')->prefix('partner')->name('partner.')->group(function () {
+    Route::get('/login', [\App\Http\Controllers\Partner\PartnerPortalController::class, 'showLoginForm'])->name('login');
+    Route::post('/login', [\App\Http\Controllers\Partner\PartnerPortalController::class, 'login']);
+});
+Route::middleware('auth:partner')->prefix('partner')->name('partner.')->group(function () {
+    $portal = \App\Http\Controllers\Partner\PartnerPortalController::class;
+    Route::post('/logout', [$portal, 'logout'])->name('logout');
+    Route::get('/projects', [$portal, 'index'])->name('projects.index');
+    Route::get('/projects/{project}', [$portal, 'show'])->name('projects.show');
+    Route::get('/projects/{project}/{section}', [$portal, 'show'])->whereIn('section', ['installments', 'sales', 'contract'])->name('projects.section');
+    Route::get('/profile', [$portal, 'editProfile'])->name('profile.edit');
+    Route::put('/profile', [$portal, 'updateProfile'])->name('profile.update');
+    Route::get('/messages', [$portal, 'messages'])->name('messages.index');
+    Route::get('/projects/{project}/messages', [$portal, 'projectMessages'])->name('projects.messages.show');
+    Route::post('/projects/{project}/messages', [$portal, 'storeMessage'])->name('projects.messages.store');
 });
 
 // Authenticated Routes (Admin/Employee)
@@ -131,6 +155,29 @@ Route::middleware('auth')->group(function () {
         Route::post('/partners/{partner}/contributions', [$partners, 'storeContribution'])->name('projects.partners.contributions.store');
         Route::put('/contributions/{contribution}', [$partners, 'updateContribution'])->name('projects.partners.contributions.update');
         Route::delete('/contributions/{contribution}', [$partners, 'destroyContribution'])->name('projects.partners.contributions.destroy');
+
+        // Partners (shared products, installments, sales, messages)
+        $pp = \App\Http\Controllers\Admin\PartnerProjectController::class;
+        Route::resource('partners', \App\Http\Controllers\Admin\PartnerController::class);
+        Route::post('/partners/{partner}/projects', [$pp, 'store'])->name('partners.projects.store');
+        Route::get('/partner-projects/{project}', [$pp, 'show'])->name('partner-projects.show');
+        Route::get('/partner-projects/{project}/{section}', [$pp, 'show'])->whereIn('section', ['installments', 'sales', 'settings'])->name('partner-projects.section');
+        Route::put('/partner-projects/{project}', [$pp, 'update'])->name('partner-projects.update');
+        Route::delete('/partner-projects/{project}', [$pp, 'destroy'])->name('partner-projects.destroy');
+        Route::post('/partner-projects/{project}/installments', [$pp, 'storeInstallment'])->name('partner-projects.installments.store');
+        Route::delete('/partner-installments/{installment}', [$pp, 'destroyInstallment'])->name('partner-projects.installments.destroy');
+        Route::post('/partner-projects/{project}/sales', [$pp, 'storeSale'])->name('partner-projects.sales.store');
+        Route::put('/partner-sales/{sale}', [$pp, 'updateSale'])->name('partner-projects.sales.update');
+        Route::delete('/partner-sales/{sale}', [$pp, 'destroySale'])->name('partner-projects.sales.destroy');
+        Route::post('/partner-sales/{sale}/payments', [$pp, 'storeSalePayment'])->name('partner-projects.sales.payments.store');
+        Route::delete('/partner-sale-payments/{payment}', [$pp, 'destroySalePayment'])->name('partner-projects.sales.payments.destroy');
+        $pm = \App\Http\Controllers\Admin\ProjectMessageController::class;
+        Route::get('/client-messages', [$pm, 'index'])->name('projects.messages.index');
+        Route::get('/projects/{project}/messages', [$pm, 'show'])->name('projects.messages.show');
+        Route::post('/projects/{project}/messages', [$pm, 'store'])->name('projects.messages.store');
+        Route::get('/partner-messages', [\App\Http\Controllers\Admin\PartnerMessageController::class, 'index'])->name('partner-messages.index');
+        Route::get('/partner-projects/{project}/messages', [\App\Http\Controllers\Admin\PartnerMessageController::class, 'show'])->name('partner-projects.messages.show');
+        Route::post('/partner-projects/{project}/messages', [$pp, 'storeMessage'])->name('partner-projects.messages.store');
 
         // Project Cycles
         Route::post('/projects/cycles/generate', [\App\Http\Controllers\Admin\ProjectCycleController::class, 'generateAll'])->name('projects.cycles.generate_all');

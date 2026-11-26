@@ -12,7 +12,7 @@
     <link href="https://cdn.jsdelivr.net/npm/remixicon@4.2.0/fonts/remixicon.css" rel="stylesheet" />
 
     <!-- Custom Style Sheet -->
-    <link rel="stylesheet" href="/css/style.css">
+    <link rel="stylesheet" href="/css/style.css?v={{ filemtime(public_path('css/style.css')) }}">
 
     <!-- Select2 CSS -->
     <link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" rel="stylesheet" />
@@ -102,7 +102,7 @@
             </ul>
 
             <div class="sidebar-footer">
-                <form action="{{ auth()->guard('client')->check() ? route('client.logout') : route('logout') }}"
+                <form action="{{ ($portal = collect(['client','partner'])->first(fn($g) => auth()->guard($g)->check())) ? route($portal ? $portal . '.logout' : 'logout') : route('logout') }}"
                     method="POST" class="logout-form">
                     @csrf
                     <button type="submit">
@@ -144,25 +144,25 @@
                         @endif
                     </div> -->
 
-                    @if(auth()->guard('client')->check())
+                    @if(($portal = collect(['client','partner'])->first(fn($g) => auth()->guard($g)->check())))
                         <div class="user-dropdown-container" style="position: relative;"
                             onmouseover="document.getElementById('client-dropdown-menu').style.display='block'"
                             onmouseout="document.getElementById('client-dropdown-menu').style.display='none'">
                             <div class="user-profile" style="cursor: pointer;">
                                 <div class="user-info">
-                                    <span class="user-name">{{ auth()->guard('client')->user()->name }}</span>
-                                    <span class="user-role">{{ __('Client') }}</span>
+                                    <span class="user-name">{{ auth()->guard($portal)->user()->name }}</span>
+                                    <span class="user-role">{{ $portal === 'partner' ? __('Partner') : __('Client') }}</span>
                                 </div>
                                 <div class="user-avatar"
                                     style="background: rgba(0, 158, 253, 0.1); color: var(--color-primary);">
-                                    {{ strtoupper(substr(auth()->guard('client')->user()->name, 0, 1)) }}
+                                    {{ strtoupper(substr(auth()->guard($portal)->user()->name, 0, 1)) }}
                                 </div>
                             </div>
                             <div id="client-dropdown-menu"
                                 style="display: none; position: absolute; top: 100%; {{ app()->getLocale() === 'ar' ? 'left: 0;' : 'right: 0;' }} min-width: 180px; z-index: 1000; padding-top: 10px;">
                                 <div
                                     style="background: var(--bg-card, #1e1e2d); border: 1px solid var(--border-color, #2b2b40); border-radius: 8px; box-shadow: 0 10px 30px rgba(0,0,0,0.5); padding: 8px 0;">
-                                    <a href="/client/profile"
+                                    <a href="{{ route($portal . '.profile.edit') }}"
                                         style="display: flex; align-items: center; padding: 10px 16px; color: var(--text-main, #fff); text-decoration: none; font-size: 0.9rem; transition: background 0.2s;"
                                         onmouseover="this.style.background='var(--bg-hover, #2b2b40)'"
                                         onmouseout="this.style.background='transparent'">
@@ -172,7 +172,7 @@
                                     </a>
                                     <div style="height: 1px; background: var(--border-color, #2b2b40); margin: 4px 0;">
                                     </div>
-                                    <form action="{{ route('client.logout') }}" method="POST" style="margin: 0;">
+                                    <form action="{{ route($portal ? $portal . '.logout' : 'logout') }}" method="POST" style="margin: 0;">
                                         @csrf
                                         <button type="submit"
                                             style="display: flex; align-items: center; width: 100%; text-align: start; background: none; border: none; padding: 10px 16px; color: var(--red, #f1416c); cursor: pointer; font-size: 0.9rem; font-family: inherit; transition: background 0.2s;"

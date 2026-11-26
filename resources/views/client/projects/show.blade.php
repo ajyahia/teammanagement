@@ -13,7 +13,9 @@
             <i class="ri-arrow-left-line"></i> {{ __('Back to Projects') }}
         </a>
     </div>
+    @include('client.projects._tabs', ['section' => $section])
 
+    @if($section === 'overview')
     <!-- Project Details -->
     <div class="card" style="margin-bottom: 24px;">
         <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 20px; border-bottom: 1px solid var(--border-color); padding-bottom: 20px; margin-bottom: 20px;">
@@ -80,7 +82,9 @@
             @endif
         </div>
     </div>
+    @endif
 
+    @if($section === 'payments')
     @if(in_array($project->billing_type, ['monthly', 'yearly']) && $project->cycles->count() > 0)
     <!-- Subscription Cycles Breakdown -->
     <h3 style="margin: 0 0 15px; font-family: var(--font-title); font-weight: 700;">
@@ -191,4 +195,16 @@
             </div>
         @endif
     </div>
+    @endif
+
+    @if($section === 'contract')
+        <div class="card">
+            <h4 style="margin: 0 0 12px;"><i class="ri-file-text-line"></i> {{ __('Contract') }}</h4>
+            @if($project->contract_text)
+                <div style="white-space: pre-wrap; line-height: 1.9;">{{ $project->contract_text }}</div>
+            @else
+                <p style="margin: 0; color: var(--text-secondary);">{{ __('No contract text yet.') }}</p>
+            @endif
+        </div>
+    @endif
 @endsection

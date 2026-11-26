@@ -24,7 +24,7 @@ class ExpenseController extends Controller
         $yearTotal = array_sum($monthlyTotals);
         $monthTotal = $month ? $monthlyTotals[$month] : null;
 
-        $years = Expense::get(['expense_date'])->map(fn($e) => (int) $e->expense_date->format('Y'))
+        $years = Expense::pluck('expense_date')->map(fn($d) => (int) \Carbon\Carbon::parse($d)->format('Y'))
             ->push($year, (int) now()->year)->unique()->sortDesc()->values();
 
         $expenses = Expense::with('project.client')

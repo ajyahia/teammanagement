@@ -11,3 +11,10 @@
     </a>
 </li>
 <!-- In the future, we can add a specific Payments history page -->
+<li class="sidebar-item {{ request()->routeIs('client.messages.*', 'client.projects.messages.show') ? 'active' : '' }}">
+    <a href="{{ route('client.messages.index') }}">
+        <i class="ri-chat-3-line"></i>
+        <span>{{ __('Messages') }}</span>
+        @include('layouts._badge', ['n' => \App\Models\ProjectMessage::whereIn('project_id', \App\Models\Project::where('client_id', auth('client')->id())->select('id'))->where('sender', 'admin')->whereNull('read_at')->count()])
+    </a>
+</li>

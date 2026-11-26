@@ -64,6 +64,7 @@ class ProjectController extends Controller
             'page_count' => 'nullable|integer|min:1|required_if:billing_type,per_page',
             'price_per_page' => 'nullable|numeric|min:0|required_if:billing_type,per_page',
             'notes' => 'nullable|string',
+            'contract_text' => 'nullable|string',
             'start_date' => 'nullable|date',
             'deadline' => 'nullable|date',
         ]);
@@ -154,6 +155,7 @@ class ProjectController extends Controller
             'page_count' => 'nullable|integer|min:1|required_if:billing_type,per_page',
             'price_per_page' => 'nullable|numeric|min:0|required_if:billing_type,per_page',
             'notes' => 'nullable|string',
+            'contract_text' => 'nullable|string',
             'start_date' => 'nullable|date',
             'deadline' => 'nullable|date',
         ]);

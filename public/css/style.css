@@ -2183,3 +2183,32 @@ html[dir="rtl"] .ri-arrow-left-line {
     background-color: var(--color-primary-light);
     border-color: var(--color-primary-light);
 }
+
+/* Partner projects / shared form helpers */
+.form-label { font-family: var(--font-title); font-weight: 600; font-size: 0.875rem; color: var(--text-secondary); }
+.form-control { width: 100%; box-sizing: border-box; }
+textarea.form-control { resize: vertical; line-height: 1.8; }
+.inline-form { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-end; margin-top: 20px; padding-top: 20px; border-top: 1px solid var(--border-color); }
+.inline-form .form-group { flex: 1 1 160px; min-width: 0; }
+.inline-form .btn { flex: 0 0 auto; height: 46px; display: inline-flex; align-items: center; gap: 6px; }
+.card h4 { font-family: var(--font-title); font-weight: 700; }
+.data-table .btn { padding: 6px 12px; font-size: 0.85rem; }
+
+/* Unread counter on sidebar items */
+.nav-badge { margin-inline-start: auto; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; background: var(--red, #f1416c); color: #fff; font-size: 0.72rem; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; line-height: 1; }
+.unread-dot { display: inline-block; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; background: var(--red, #f1416c); color: #fff; font-size: 0.72rem; font-weight: 700; text-align: center; line-height: 20px; }
+
+/* Stacked form groups (outside .form-grid / .inline-form) need breathing room */
+:not(.form-grid):not(.inline-form):not(.form-actions) > .form-group + .form-group { margin-top: 20px; }
+.form-group .field-error { color: var(--red); font-size: 0.85rem; }
+.form-group .req { color: var(--red); }
+
+/* Browser autofill must not turn inputs white */
+input:-webkit-autofill,
+input:-webkit-autofill:hover,
+input:-webkit-autofill:focus {
+    -webkit-text-fill-color: var(--text-primary);
+    caret-color: var(--text-primary);
+    -webkit-box-shadow: 0 0 0 1000px #1a2236 inset;
+    transition: background-color 9999s ease-in-out 0s;
+}
