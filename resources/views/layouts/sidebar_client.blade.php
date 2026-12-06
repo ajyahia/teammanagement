@@ -10,7 +10,12 @@
         <span>{{ __('My Projects') }}</span>
     </a>
 </li>
-<!-- In the future, we can add a specific Payments history page -->
+<li class="sidebar-item {{ request()->routeIs('client.wallet.*') ? 'active' : '' }}">
+    <a href="{{ route('client.wallet.index') }}">
+        <i class="ri-wallet-3-line"></i>
+        <span>{{ __('Account Balance') }}</span>
+    </a>
+</li>
 <li class="sidebar-item {{ request()->routeIs('client.messages.*', 'client.projects.messages.show') ? 'active' : '' }}">
     <a href="{{ route('client.messages.index') }}">
         <i class="ri-chat-3-line"></i>

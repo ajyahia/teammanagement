@@ -137,7 +137,8 @@ class Project extends Model
             ? $this->cycles()->whereYear('billing_date', $month->year)->exists()
             : $this->cycles()->whereYear('billing_date', $month->year)->whereMonth('billing_date', $month->month)->exists();
         if (!$billed) {
-            $this->cycles()->create(['billing_date' => $month, 'amount' => $this->agreed_price, 'is_paid' => false]);
+            $cycle = $this->cycles()->create(['billing_date' => $month, 'amount' => $this->agreed_price, 'is_paid' => false]);
+            app(\App\Services\ClientWalletService::class)->deductForCycle($cycle);
         }
     }
 

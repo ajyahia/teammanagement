@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\ClientWalletTransaction;
 use App\Models\Expense;
 use App\Models\PartnerContribution;
 use App\Models\Project;
@@ -53,13 +54,18 @@ class ReportService
         }
 
         // Cash actually received, shown for comparison
-        ProjectPayment::where('status', 'paid')->whereYear('paid_at', $year)->get(['amount', 'paid_at'])
+        ProjectPayment::where('status', 'paid')->where('from_wallet', false)->whereYear('paid_at', $year)->get(['amount', 'paid_at'])
             ->each(function ($p) use (&$months) {
                 $months[(int) $p->paid_at->format('n')]['collected'] += (float) $p->amount;
             });
         ProjectCycle::where('is_paid', true)->whereDoesntHave('payments')->whereYear('paid_at', $year)->get(['amount', 'paid_at'])
             ->each(function ($c) use (&$months) {
                 $months[(int) $c->paid_at->format('n')]['collected'] += (float) $c->amount;
+            });
+        ClientWalletTransaction::whereIn('type', ['deposit', 'refund'])->whereYear('transaction_date', $year)->get(['type', 'amount', 'transaction_date'])
+            ->each(function ($wt) use (&$months) {
+                $sign = $wt->type === 'deposit' ? 1 : -1;
+                $months[(int) $wt->transaction_date->format('n')]['collected'] += $sign * (float) $wt->amount;
             });
 
         SalaryPayment::where('year', $year)->get(['amount', 'month'])

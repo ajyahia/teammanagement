@@ -50,6 +50,7 @@ Route::middleware('guest:client')->prefix('client')->name('client.')->group(func
 Route::middleware('auth:client')->prefix('client')->name('client.')->group(function () {
     Route::post('/logout', [ClientAuthController::class, 'logout'])->name('logout');
     Route::get('/dashboard', [ClientDashboardController::class, 'index'])->name('dashboard');
+    Route::get('/wallet', [ClientDashboardController::class, 'wallet'])->name('wallet.index');
     Route::get('/projects', [ClientProjectController::class, 'index'])->name('projects.index');
     Route::get('/projects/{project}', [ClientProjectController::class, 'show'])->name('projects.show');
     Route::get('/projects/{project}/{section}', [ClientProjectController::class, 'show'])->whereIn('section', ['payments', 'contract'])->name('projects.section');
@@ -127,6 +128,15 @@ Route::middleware('auth')->group(function () {
         // CRM & Projects CRUD
         Route::resource('clients', AdminClientController::class);
         Route::post('/clients/{client}/password', [AdminClientController::class, 'updatePassword'])->name('clients.password');
+
+        // Client Wallet / Account Balance
+        $wallet = \App\Http\Controllers\Admin\ClientWalletController::class;
+        Route::post('/clients/{client}/wallet/deposit', [$wallet, 'deposit'])->name('clients.wallet.deposit');
+        Route::post('/clients/{client}/wallet/refund', [$wallet, 'refund'])->name('clients.wallet.refund');
+        Route::delete('/wallet-transactions/{transaction}', [$wallet, 'destroy'])->name('clients.wallet.destroy');
+        Route::post('/projects/{project}/wallet-deduct', [$wallet, 'deductProject'])->name('projects.wallet.deduct');
+        Route::post('/cycles/{cycle}/wallet-deduct', [$wallet, 'deductCycle'])->name('projects.cycles.wallet.deduct');
+        Route::post('/payments/{payment}/wallet-deduct', [$wallet, 'deductPayment'])->name('projects.payments.wallet.deduct');
         
         Route::resource('services', AdminServiceController::class)->except(['show']);
         Route::resource('projects', AdminProjectController::class)->except(['show']);

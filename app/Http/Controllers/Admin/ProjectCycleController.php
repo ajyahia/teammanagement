@@ -7,20 +7,28 @@ use Illuminate\Http\Request;
 
 class ProjectCycleController extends Controller
 {
-    public function store(Request $request, \App\Models\Project $project)
+    public function store(Request $request, \App\Models\Project $project, \App\Services\ClientWalletService $wallet)
     {
         $data = $request->validate([
             'billing_date' => 'required|date',
             'amount' => 'required|numeric|min:0',
         ]);
 
-        $project->cycles()->create([
+        $cycle = $project->cycles()->create([
             'billing_date' => $data['billing_date'],
             'amount' => $data['amount'],
             'is_paid' => false,
         ]);
 
-        return redirect()->back()->with('success', __('Billing cycle added successfully.'));
+        $message = __('Billing cycle added successfully.');
+        if ($request->boolean('deduct_from_wallet')) {
+            $payment = $wallet->deductForCycle($cycle);
+            if ($payment) {
+                $message .= ' ' . __('Deducted :amount from client balance.', ['amount' => number_format((float) $payment->amount, 2)]);
+            }
+        }
+
+        return redirect()->back()->with('success', $message);
     }
 
     public function update(Request $request, \App\Models\ProjectCycle $cycle)
@@ -40,7 +48,7 @@ class ProjectCycleController extends Controller
         return redirect()->back()->with('success', __('Billing cycle updated successfully.'));
     }
 
-    public function togglePaid(\App\Models\ProjectCycle $cycle)
+    public function togglePaid(\App\Models\ProjectCycle $cycle, \App\Services\ClientWalletService $wallet)
     {
         if ($cycle->is_paid) {
             // Mark as unpaid
@@ -48,10 +56,16 @@ class ProjectCycleController extends Controller
             $cycle->paid_at = null;
             $cycle->save();
 
+            // Reverse any wallet deductions on this cycle's payments so balance is restored
+            foreach ($cycle->payments()->where('from_wallet', true)->get() as $walletPayment) {
+                $wallet->reversePaymentDeduction($walletPayment);
+            }
+
             // Set any paid payments on this cycle to pending
             $cycle->payments()->where('status', 'paid')->update([
                 'status' => 'pending',
                 'paid_at' => null,
+                'from_wallet' => false,
             ]);
         } else {
             // Mark as fully paid
@@ -81,19 +95,24 @@ class ProjectCycleController extends Controller
         return redirect()->back()->with('success', __('Cycle payment status updated.'));
     }
 
-    public function destroy(\App\Models\ProjectCycle $cycle)
+    public function destroy(\App\Models\ProjectCycle $cycle, \App\Services\ClientWalletService $wallet)
     {
+        foreach ($cycle->payments()->where('from_wallet', true)->get() as $walletPayment) {
+            $wallet->reversePaymentDeduction($walletPayment);
+        }
+        $cycle->payments()->where('from_wallet', true)->delete();
         $cycle->delete();
         return redirect()->back()->with('success', __('Cycle deleted successfully.'));
     }
 
-    public function generateAll()
+    public function generateAll(\App\Services\ClientWalletService $wallet)
     {
         $projects = \App\Models\Project::whereIn('billing_type', ['monthly', 'yearly'])
             ->where('subscription_status', 'active')
             ->get();
 
         $generatedCount = 0;
+        $walletDeductedCount = 0;
         $now = now();
 
         foreach ($projects as $project) {
@@ -111,15 +130,24 @@ class ProjectCycleController extends Controller
             }
 
             if (!$exists) {
-                $project->cycles()->create([
+                $cycle = $project->cycles()->create([
                     'billing_date' => $now->copy()->startOfMonth(),
                     'amount' => $project->agreed_price,
                     'is_paid' => false,
                 ]);
                 $generatedCount++;
+
+                if ($wallet->deductForCycle($cycle)) {
+                    $walletDeductedCount++;
+                }
             }
         }
 
-        return redirect()->back()->with('success', $generatedCount . ' ' . __('new billing cycles generated.'));
+        $message = $generatedCount . ' ' . __('new billing cycles generated.');
+        if ($walletDeductedCount > 0) {
+            $message .= ' ' . __(':count paid (fully or partially) from client balances.', ['count' => $walletDeductedCount]);
+        }
+
+        return redirect()->back()->with('success', $message);
     }
 }

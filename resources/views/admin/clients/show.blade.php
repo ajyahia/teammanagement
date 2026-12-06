@@ -8,6 +8,12 @@
 @endsection
 
 @section('content')
+    @if($errors->has('wallet'))
+        <div class="card" style="padding: 12px 16px; margin-bottom: 16px; background: rgba(239,68,68,0.1); border: 1px solid rgba(239,68,68,0.3); color: #ef4444;">
+            <i class="ri-error-warning-line"></i> {{ $errors->first('wallet') }}
+        </div>
+    @endif
+
     <!-- Client Details & Stats -->
     <div style="display: grid; grid-template-columns: 1fr 3fr; gap: 20px; margin-bottom: 24px;">
         <!-- Profile Info -->
@@ -64,6 +70,91 @@
                     <p style="color: var(--text-secondary); margin: 0 0 5px; font-size: 0.9rem;">{{ __('Total Due') }}</p>
                     <h3 style="margin: 0; color: var(--red); font-family: var(--font-title);">{{ number_format($totalDue, 2) }}</h3>
                 </div>
+                <div class="card" style="padding: 20px; border-left: 4px solid #8b5cf6;">
+                    <p style="color: var(--text-secondary); margin: 0 0 5px; font-size: 0.9rem;">{{ __('Account Balance') }}</p>
+                    <h3 style="margin: 0; color: #8b5cf6; font-family: var(--font-title);">{{ number_format($walletBalance, 2) }}</h3>
+                </div>
+            </div>
+
+            <!-- Client Account Balance / Wallet Section -->
+            <div class="card" style="padding: 20px; margin-bottom: 20px;">
+                <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 16px;">
+                    <div>
+                        <h4 style="margin: 0; font-family: var(--font-title); display: flex; align-items: center; gap: 8px;">
+                            <i class="ri-wallet-3-line" style="color: #8b5cf6;"></i>
+                            {{ __('Client Account Balance (Wallet)') }}
+                        </h4>
+                        <p style="color: var(--text-secondary); font-size: 0.85rem; margin: 4px 0 0;">
+                            {{ __('Record advance payments from this client and deduct them automatically or manually for services and monthly subscriptions.') }}
+                        </p>
+                    </div>
+                    <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                        <button type="button" class="btn btn-primary" style="font-size: 0.85rem;" onclick="document.getElementById('depositModal').style.display = 'flex'">
+                            <i class="ri-add-circle-line"></i> {{ __('Add Deposit') }}
+                        </button>
+                        @if($walletBalance > 0)
+                            <button type="button" class="btn btn-secondary" style="font-size: 0.85rem;" onclick="document.getElementById('refundModal').style.display = 'flex'">
+                                <i class="ri-refund-2-line"></i> {{ __('Record Refund') }}
+                            </button>
+                        @endif
+                    </div>
+                </div>
+
+                @if($client->walletTransactions->count() > 0)
+                    <div class="table-responsive" style="border: 1px solid var(--border-color); border-radius: var(--radius-md);">
+                        <table class="data-table" style="margin: 0; width: 100%;">
+                            <thead>
+                                <tr>
+                                    <th style="padding: 10px 14px;">{{ __('Date') }}</th>
+                                    <th style="padding: 10px 14px;">{{ __('Type') }}</th>
+                                    <th style="padding: 10px 14px;">{{ __('Description') }}</th>
+                                    <th style="padding: 10px 14px; text-align: right;">{{ __('Amount') }}</th>
+                                    <th style="padding: 10px 14px; text-align: center; width: 70px;">{{ __('Action') }}</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach($client->walletTransactions as $tx)
+                                    <tr>
+                                        <td style="padding: 10px 14px; color: var(--text-secondary); font-size: 0.9rem;">
+                                            {{ $tx->transaction_date->format('Y-m-d') }}
+                                        </td>
+                                        <td style="padding: 10px 14px;">
+                                            @if($tx->type === 'deposit')
+                                                <span class="badge badge-present"><i class="ri-arrow-down-line"></i> {{ __('Deposit') }}</span>
+                                            @elseif($tx->type === 'deduction')
+                                                <span class="badge badge-vacation"><i class="ri-arrow-up-line"></i> {{ __('Deduction') }}</span>
+                                            @else
+                                                <span class="badge badge-absent"><i class="ri-refund-2-line"></i> {{ __('Refund') }}</span>
+                                            @endif
+                                        </td>
+                                        <td style="padding: 10px 14px; font-size: 0.9rem;">
+                                            <div>{{ $tx->description }}</div>
+                                            @if($tx->notes)
+                                                <div style="font-size: 0.8rem; color: var(--text-secondary);">{{ $tx->notes }}</div>
+                                            @endif
+                                        </td>
+                                        <td style="padding: 10px 14px; text-align: right; font-weight: 700; color: {{ $tx->type === 'deposit' ? 'var(--green)' : 'var(--red)' }};">
+                                            {{ $tx->type === 'deposit' ? '+' : '-' }} {{ number_format($tx->amount, 2) }}
+                                        </td>
+                                        <td style="padding: 10px 14px; text-align: center;">
+                                            <form id="delete-wallet-tx-{{ $tx->id }}" action="{{ route('admin.clients.wallet.destroy', $tx->id) }}" method="POST" style="margin: 0;">
+                                                @csrf
+                                                @method('DELETE')
+                                                <button type="button" class="btn btn-danger btn-icon" title="{{ __('Delete Transaction') }}" onclick="showGlobalConfirmPopup('delete-wallet-tx-{{ $tx->id }}', '{{ __('Are you sure you want to delete this wallet transaction?') }}')">
+                                                    <i class="ri-delete-bin-fill"></i>
+                                                </button>
+                                            </form>
+                                        </td>
+                                    </tr>
+                                @endforeach
+                            </tbody>
+                        </table>
+                    </div>
+                @else
+                    <div style="text-align: center; padding: 20px; color: var(--text-secondary); background: var(--bg-hover); border-radius: var(--radius-md); font-size: 0.9rem;">
+                        {{ __('No balance transactions recorded yet.') }}
+                    </div>
+                @endif
             </div>
 
             <!-- Notes -->
@@ -96,8 +187,16 @@
                         @else
                             <span class="badge badge-secondary" style="margin-left: 10px; font-size: 0.75rem;">{{ __('One Time') }}</span>
                         @endif
-                        <div style="margin-inline-start: 10px; display: inline-flex;">
-                            <a href="{{ route('admin.projects.edit', $project->id) }}#payments" class="btn-icon btn-success" style="background: rgba(16, 185, 129, 0.1); color: #10b981; border: 1px solid rgba(16, 185, 129, 0.2); margin-inline-end: 5px; display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; border-radius: var(--radius-sm); text-decoration: none;" title="{{ __('Manage Payments / Installments') }}">
+                        <div style="margin-inline-start: 10px; display: inline-flex; gap: 5px;">
+                            @if($walletBalance > 0 && $project->due_amount > 0 && !in_array($project->billing_type, ['monthly', 'yearly']))
+                                <form action="{{ route('admin.projects.wallet.deduct', $project->id) }}" method="POST" style="margin: 0; display: inline;">
+                                    @csrf
+                                    <button type="submit" class="btn-icon" style="background: rgba(139, 92, 246, 0.12); color: #8b5cf6; border: 1px solid rgba(139, 92, 246, 0.3); display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; border-radius: var(--radius-sm); cursor: pointer;" title="{{ __('Pay from Client Balance') }}">
+                                        <i class="ri-wallet-3-fill"></i>
+                                    </button>
+                                </form>
+                            @endif
+                            <a href="{{ route('admin.projects.edit', $project->id) }}#payments" class="btn-icon btn-success" style="background: rgba(16, 185, 129, 0.1); color: #10b981; border: 1px solid rgba(16, 185, 129, 0.2); display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; border-radius: var(--radius-sm); text-decoration: none;" title="{{ __('Manage Payments / Installments') }}">
                                 <i class="ri-money-dollar-circle-fill"></i>
                             </a>
                             <a href="{{ route('admin.projects.edit', $project->id) }}" class="btn-icon btn-secondary" style="display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; border-radius: var(--radius-sm); text-decoration: none;" title="{{ __('Edit Project') }}">
@@ -143,6 +242,73 @@
     @endforelse
 
 
+
+    <!-- Add Deposit Modal -->
+    <div id="depositModal" class="custom-modal-overlay" style="display: none;">
+        <div class="custom-modal" style="text-align: start; max-width: 440px;">
+            <h4 class="modal-title" style="margin-bottom: 16px;">
+                <i class="ri-wallet-3-line" style="color: #8b5cf6;"></i> {{ __('Add Deposit to Client Balance') }}
+            </h4>
+            <form method="POST" action="{{ route('admin.clients.wallet.deposit', $client->id) }}">
+                @csrf
+                <div class="form-group" style="margin-bottom: 12px;">
+                    <label class="form-label">{{ __('Amount') }} <span style="color: red;">*</span></label>
+                    <input type="number" step="0.01" min="0.01" name="amount" class="form-control" required placeholder="0.00">
+                </div>
+                <div class="form-group" style="margin-bottom: 12px;">
+                    <label class="form-label">{{ __('Date') }} <span style="color: red;">*</span></label>
+                    <input type="date" name="transaction_date" class="form-control" required value="{{ date('Y-m-d') }}">
+                </div>
+                <div class="form-group" style="margin-bottom: 12px;">
+                    <label class="form-label">{{ __('Description') }}</label>
+                    <input type="text" name="description" class="form-control" placeholder="{{ __('e.g. Advance payment, Retainer deposit') }}">
+                </div>
+                <div class="form-group" style="margin-bottom: 12px;">
+                    <label class="form-label">{{ __('Notes') }}</label>
+                    <textarea name="notes" class="form-control" rows="2"></textarea>
+                </div>
+                <div style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 18px;">
+                    <button type="button" class="btn btn-secondary" onclick="document.getElementById('depositModal').style.display = 'none'">{{ __('Cancel') }}</button>
+                    <button type="submit" class="btn btn-primary">{{ __('Save Deposit') }}</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Record Refund Modal -->
+    <div id="refundModal" class="custom-modal-overlay" style="display: none;">
+        <div class="custom-modal" style="text-align: start; max-width: 440px;">
+            <h4 class="modal-title" style="margin-bottom: 16px;">
+                <i class="ri-refund-2-line" style="color: var(--red);"></i> {{ __('Record Balance Refund') }}
+            </h4>
+            <p style="font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 14px;">
+                {{ __('Available Balance:') }} <strong>{{ number_format($walletBalance, 2) }}</strong>
+            </p>
+            <form method="POST" action="{{ route('admin.clients.wallet.refund', $client->id) }}">
+                @csrf
+                <div class="form-group" style="margin-bottom: 12px;">
+                    <label class="form-label">{{ __('Amount') }} <span style="color: red;">*</span></label>
+                    <input type="number" step="0.01" min="0.01" max="{{ $walletBalance }}" name="amount" class="form-control" required placeholder="0.00">
+                </div>
+                <div class="form-group" style="margin-bottom: 12px;">
+                    <label class="form-label">{{ __('Date') }} <span style="color: red;">*</span></label>
+                    <input type="date" name="transaction_date" class="form-control" required value="{{ date('Y-m-d') }}">
+                </div>
+                <div class="form-group" style="margin-bottom: 12px;">
+                    <label class="form-label">{{ __('Description') }}</label>
+                    <input type="text" name="description" class="form-control" placeholder="{{ __('e.g. Refund remaining balance') }}">
+                </div>
+                <div class="form-group" style="margin-bottom: 12px;">
+                    <label class="form-label">{{ __('Notes') }}</label>
+                    <textarea name="notes" class="form-control" rows="2"></textarea>
+                </div>
+                <div style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 18px;">
+                    <button type="button" class="btn btn-secondary" onclick="document.getElementById('refundModal').style.display = 'none'">{{ __('Cancel') }}</button>
+                    <button type="submit" class="btn btn-danger">{{ __('Save Refund') }}</button>
+                </div>
+            </form>
+        </div>
+    </div>
 
     <!-- Set Password Modal -->
     <div id="passwordModal" class="custom-modal-overlay" style="display: none;">

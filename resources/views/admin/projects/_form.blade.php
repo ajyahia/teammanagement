@@ -25,10 +25,12 @@
     {{-- Row 1: who & what --}}
     <div class="form-group">
         <label class="form-label">{{ __('Select Client') }} <span class="required-star">*</span></label>
-        <select name="client_id" class="form-control" required>
-            <option value="">-- {{ __('Choose Client') }} --</option>
+        <select name="client_id" id="client_id_select" class="form-control" required>
+            <option value="" data-balance="0">-- {{ __('Choose Client') }} --</option>
             @foreach($clients as $client)
-                <option value="{{ $client->id }}" {{ old('client_id', $project?->client_id) == $client->id ? 'selected' : '' }}>{{ $client->name }}</option>
+                <option value="{{ $client->id }}" data-balance="{{ $client->wallet_balance }}" {{ old('client_id', $project?->client_id) == $client->id ? 'selected' : '' }}>
+                    {{ $client->name }}@if($client->wallet_balance > 0) ({{ __('Balance:') }} {{ number_format($client->wallet_balance, 2) }})@endif
+                </option>
             @endforeach
         </select>
     </div>
@@ -111,6 +113,20 @@
                 {{ __('Monthly Installment') }} <i class="ri-information-line"></i>
             </label>
             <input type="number" step="0.01" min="0.01" name="installment_amount" class="form-control" placeholder="{{ __('Optional') }}" value="{{ old('installment_amount') }}">
+        </div>
+
+        <div class="form-group span-full" id="wallet_deduct_box" style="display: none; background: rgba(139, 92, 246, 0.08); border: 1px solid rgba(139, 92, 246, 0.25); border-radius: var(--radius-md); padding: 12px 16px;">
+            <label style="display: flex; align-items: center; gap: 10px; cursor: pointer; margin: 0;">
+                <input type="checkbox" name="deduct_from_wallet" id="deduct_from_wallet_cb" value="1" checked style="width: 18px; height: 18px; accent-color: #8b5cf6;">
+                <span style="font-weight: 600; color: var(--text-primary);">
+                    <i class="ri-wallet-3-line" style="color: #8b5cf6;"></i>
+                    {{ __('Deduct automatically from client balance') }}
+                    (<span id="wallet_balance_preview" style="color: #8b5cf6;">0.00</span>)
+                </span>
+            </label>
+            <small style="color: var(--text-secondary); margin-top: 4px; display: block;">
+                {{ __('If the balance is less than the price, the available amount will be deducted as a partial payment.') }}
+            </small>
         </div>
     @elseif((float) $project->paid_amount > 0)
         <div class="form-group">
@@ -340,6 +356,29 @@
         if (serviceSelect) {
             serviceSelect.addEventListener('change', buildGroups);
             buildGroups();
+        }
+
+        // Show wallet auto-deduct box on create when the selected client has balance > 0
+        const clientSelect = document.getElementById('client_id_select');
+        const walletBox = document.getElementById('wallet_deduct_box');
+        const walletPreview = document.getElementById('wallet_balance_preview');
+        const walletCb = document.getElementById('deduct_from_wallet_cb');
+        function updateWalletBox() {
+            if (!clientSelect || !walletBox) return;
+            const opt = clientSelect.options[clientSelect.selectedIndex];
+            const bal = opt ? parseFloat(opt.dataset.balance || '0') : 0;
+            if (bal > 0) {
+                walletBox.style.display = '';
+                walletPreview.textContent = bal.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+                if (walletCb) walletCb.disabled = false;
+            } else {
+                walletBox.style.display = 'none';
+                if (walletCb) walletCb.disabled = true;
+            }
+        }
+        if (clientSelect && walletBox) {
+            clientSelect.addEventListener('change', updateWalletBox);
+            updateWalletBox();
         }
     });
 </script>

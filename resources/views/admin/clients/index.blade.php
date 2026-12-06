@@ -32,6 +32,7 @@
                         <th>{{ __('Company') }}</th>
                         <th>{{ __('Phone') }}</th>
                         <th>{{ __('Email') }}</th>
+                        <th>{{ __('Account Balance') }}</th>
                         <th style="text-align: center;">{{ __('Actions') }}</th>
                     </tr>
                 </thead>
@@ -42,6 +43,12 @@
                             <td>{{ $client->company ?: '-' }}</td>
                             <td>{{ $client->phone ?: '-' }}</td>
                             <td>{{ $client->email ?: '-' }}</td>
+                            <td>
+                                @php $balance = $client->wallet_balance; @endphp
+                                <span class="badge {{ $balance > 0 ? 'badge-present' : 'badge-secondary' }}" style="font-weight: 700;">
+                                    {{ number_format($balance, 2) }}
+                                </span>
+                            </td>
                             <td>
                                 <div style="display: flex; justify-content: center; gap: 8px;">
                                     <a href="{{ route('admin.clients.show', $client->id) }}" class="btn-icon btn-primary" title="{{ __('View Profile & Finances') }}">
@@ -62,7 +69,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="5" style="text-align: center; padding: 30px;">
+                            <td colspan="6" style="text-align: center; padding: 30px;">
                                 <i class="ri-folder-user-line" style="font-size: 3rem; color: var(--text-secondary); margin-bottom: 10px; display: block;"></i>
                                 <p style="color: var(--text-secondary); margin: 0;">{{ __('No clients found. Add your first client!') }}</p>
                             </td>

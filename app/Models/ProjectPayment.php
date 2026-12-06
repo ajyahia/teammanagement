@@ -17,6 +17,7 @@ class ProjectPayment extends Model
         'due_date',
         'paid_at',
         'status',
+        'from_wallet',
         'notes',
     ];
 
@@ -24,6 +25,7 @@ class ProjectPayment extends Model
         'due_date' => 'date',
         'paid_at' => 'date',
         'amount' => 'decimal:2',
+        'from_wallet' => 'boolean',
     ];
 
     public function project()
@@ -34,5 +36,10 @@ class ProjectPayment extends Model
     public function cycle()
     {
         return $this->belongsTo(ProjectCycle::class, 'cycle_id');
+    }
+
+    public function walletTransaction()
+    {
+        return $this->hasOne(ClientWalletTransaction::class, 'project_payment_id');
     }
 }

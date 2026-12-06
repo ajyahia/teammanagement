@@ -11,6 +11,7 @@ use App\Models\ProjectPayment;
 use App\Models\ProjectCycle;
 use App\Models\PartnerContribution;
 use App\Models\VendorPayment;
+use App\Models\ClientWalletTransaction;
 
 class TreasuryController extends Controller
 {
@@ -65,7 +66,12 @@ class TreasuryController extends Controller
         });
 
         // Fetch Incoming: Project Payments (Installments & Cycle Payments)
-        $projectPayments = ProjectPayment::with('project.client', 'project.service', 'cycle')->where('status', 'paid')->get()->map(function($pp) {
+        // Wallet-funded payments are excluded because the cash entered Treasury when deposited to the client wallet.
+        $projectPayments = ProjectPayment::with('project.client', 'project.service', 'cycle')
+            ->where('status', 'paid')
+            ->where('from_wallet', false)
+            ->get()
+            ->map(function($pp) {
             $context = '';
             if ($pp->cycle) {
                 $context = ' [' . $pp->cycle->billing_date->format('M Y') . ']';
@@ -78,6 +84,21 @@ class TreasuryController extends Controller
                 'direction' => 'in'
             ];
         });
+
+        // Fetch Client Wallet Deposits (in) & Refunds (out)
+        $walletTransactions = ClientWalletTransaction::with('client')
+            ->whereIn('type', ['deposit', 'refund'])
+            ->get()
+            ->map(function($wt) {
+                $isDeposit = $wt->type === 'deposit';
+                return [
+                    'date' => $wt->transaction_date ?? $wt->created_at,
+                    'type' => $isDeposit ? 'wallet_deposit' : 'wallet_refund',
+                    'amount' => (float) $wt->amount,
+                    'description' => ($isDeposit ? __('Client Wallet Deposit') : __('Client Wallet Refund')) . ' (' . ($wt->client?->name ?? __('Unknown')) . '): ' . $wt->description,
+                    'direction' => $isDeposit ? 'in' : 'out',
+                ];
+            });
 
         // Fetch Incoming: Legacy/Direct Project Cycles without individual payment records
         $projectCycles = ProjectCycle::with('project.client', 'project.service')
@@ -100,6 +121,7 @@ class TreasuryController extends Controller
             ->concat($expenses)
             ->concat($projectPayments)
             ->concat($projectCycles)
+            ->concat($walletTransactions)
             ->concat($partnerContributions)
             ->concat($vendorPayments)
             ->sortByDesc('date')

@@ -65,6 +65,8 @@
                                         'project_cycle' => 'badge-present',
                                         'partner_contribution' => 'badge-present',
                                         'vendor_payment' => 'badge-absent',
+                                        'wallet_deposit' => 'badge-present',
+                                        'wallet_refund' => 'badge-absent',
                                         default => 'badge-secondary'
                                     };
                                     $typeLabel = match($transaction['type']) {
@@ -74,6 +76,8 @@
                                         'project_cycle' => __('Subscription'),
                                         'partner_contribution' => __('Partner Contribution'),
                                         'vendor_payment' => __('External Worker'),
+                                        'wallet_deposit' => __('Client Balance Deposit'),
+                                        'wallet_refund' => __('Client Balance Refund'),
                                         default => $transaction['type']
                                     };
                                 @endphp

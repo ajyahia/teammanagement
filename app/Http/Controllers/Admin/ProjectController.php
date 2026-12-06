@@ -40,7 +40,7 @@ class ProjectController extends Controller
 
     public function create()
     {
-        $clients = Client::orderBy('name')->get();
+        $clients = Client::with('walletTransactions')->orderBy('name')->get();
         $services = Service::with('components')->orderBy('name')->get();
         $employees = User::with('services')->where('role', 'employee')->activeOn()->orderBy('name')->get();
         return view('admin.projects.create', compact('clients', 'services', 'employees'));
@@ -84,6 +84,7 @@ class ProjectController extends Controller
         $initialPaid = (float) ($data['paid_amount'] ?? 0);
         $initialPaidAt = $data['paid_at'] ?? now()->toDateString();
         $installmentAmount = (float) ($data['installment_amount'] ?? 0);
+        $deductFromWallet = $request->boolean('deduct_from_wallet');
         unset($data['assignments'], $data['paid_at'], $data['installment_amount']);
 
         // Money paid at creation is recorded as a real installment so it shows in
@@ -107,9 +108,29 @@ class ProjectController extends Controller
             ]);
         }
 
+        $walletDeducted = 0.0;
+        if ($deductFromWallet) {
+            $wallet = app(\App\Services\ClientWalletService::class);
+            if ($project->isSubscription()) {
+                $cycleDate = $project->start_date
+                    ? $project->start_date->copy()->startOfMonth()
+                    : now()->startOfMonth();
+                $cycle = $project->cycles()->create([
+                    'billing_date' => $cycleDate,
+                    'amount' => $project->agreed_price,
+                    'is_paid' => false,
+                ]);
+                $walletPayment = $wallet->deductForCycle($cycle, null, $initialPaidAt);
+                $walletDeducted = $walletPayment ? (float) $walletPayment->amount : 0.0;
+            } else {
+                $walletPayment = $wallet->deductForProject($project, null, $initialPaidAt);
+                $walletDeducted = $walletPayment ? (float) $walletPayment->amount : 0.0;
+            }
+        }
+
         // Split the remaining balance into monthly pending installments
         // (the last one takes whatever is left). Subscriptions use cycles instead.
-        $remaining = round((float) $project->agreed_price - $initialPaid, 2);
+        $remaining = round((float) $project->agreed_price - $initialPaid - $walletDeducted, 2);
         if ($installmentAmount > 0 && $remaining > 0 && !in_array($project->billing_type, ['monthly', 'yearly'])) {
             $dueDate = \Carbon\Carbon::parse($initialPaidAt);
             for ($i = 1; $remaining > 0 && $i <= 120; $i++) {
@@ -124,12 +145,18 @@ class ProjectController extends Controller
             }
         }
 
-        return redirect()->route('admin.projects.index')->with('success', __('Project created successfully.'));
+        $message = __('Project created successfully.');
+        if ($walletDeducted > 0) {
+            $message .= ' ' . __('Deducted :amount from client balance.', ['amount' => number_format($walletDeducted, 2)]);
+        }
+
+        return redirect()->route('admin.projects.index')->with('success', $message);
     }
 
     public function edit(Project $project)
     {
-        $clients = Client::orderBy('name')->get();
+        $project->load(['client.walletTransactions', 'payments', 'cycles.payments', 'pauses']);
+        $clients = Client::with('walletTransactions')->orderBy('name')->get();
         $services = Service::with('components')->orderBy('name')->get();
         // Keep already-assigned employees selectable even if they were deactivated
         $assignedIds = $project->employees()->pluck('users.id');

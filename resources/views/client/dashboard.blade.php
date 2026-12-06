@@ -52,6 +52,18 @@
                 </div>
             </div>
         </div>
+
+        <a href="{{ route('client.wallet.index') }}" class="card" style="padding: 24px; border-top: 4px solid #8b5cf6; text-decoration: none; display: block;">
+            <div style="display: flex; align-items: center; justify-content: space-between;">
+                <div>
+                    <p style="color: var(--text-secondary); margin: 0 0 5px; font-size: 0.95rem;">{{ __('Account Balance') }}</p>
+                    <h3 style="margin: 0; color: #8b5cf6; font-family: var(--font-title); font-size: 1.8rem;">{{ number_format($walletBalance, 2) }}</h3>
+                </div>
+                <div style="width: 50px; height: 50px; background: rgba(139, 92, 246, 0.12); color: #8b5cf6; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 24px;">
+                    <i class="ri-wallet-3-line"></i>
+                </div>
+            </div>
+        </a>
     </div>
 
     <!-- Recent Projects -->

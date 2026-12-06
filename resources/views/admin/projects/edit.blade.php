@@ -8,6 +8,16 @@
 @endsection
 
 @section('content')
+    @php
+        $clientBalance = $project->client ? $project->client->wallet_balance : 0.0;
+    @endphp
+
+    @if($errors->has('wallet'))
+        <div class="card" style="max-width: 1100px; margin: 0 auto 16px; padding: 12px 16px; background: rgba(239,68,68,0.1); border: 1px solid rgba(239,68,68,0.3); color: #ef4444;">
+            <i class="ri-error-warning-line"></i> {{ $errors->first('wallet') }}
+        </div>
+    @endif
+
     <div class="card" style="max-width: 1100px; margin: 0 auto;">
         <h3 style="font-family: var(--font-title); margin-top: 0; margin-bottom: 16px; font-weight: 600;">{{ __('Edit Project') }} #{{ $project->id }}</h3>
 
@@ -36,6 +46,17 @@
             <div style="background: rgba(239,68,68,0.08); padding: 14px 18px; border-radius: var(--radius-md); border: 1px solid rgba(239,68,68,0.2);">
                 <span style="font-size: 0.85rem; color: #ef4444; display: block; margin-bottom: 4px;">{{ __('Remaining Due') }}</span>
                 <span style="font-size: 1.35rem; font-weight: 700; color: #ef4444;">{{ number_format($project->due_amount, 2) }}</span>
+            </div>
+            <div style="background: rgba(139,92,246,0.08); padding: 14px 18px; border-radius: var(--radius-md); border: 1px solid rgba(139,92,246,0.25); display: flex; justify-content: space-between; align-items: center; gap: 10px;">
+                <div>
+                    <span style="font-size: 0.85rem; color: #8b5cf6; display: block; margin-bottom: 4px;">{{ __('Client Account Balance') }}</span>
+                    <span style="font-size: 1.35rem; font-weight: 700; color: #8b5cf6;">{{ number_format($clientBalance, 2) }}</span>
+                </div>
+                @if($clientBalance > 0 && $project->due_amount > 0 && !in_array($project->billing_type, ['monthly', 'yearly']))
+                    <button type="button" class="btn btn-primary" style="background: #8b5cf6; border-color: #8b5cf6; font-size: 0.8rem; padding: 8px 12px;" onclick="document.getElementById('walletDeductProjectModal').style.display = 'flex'">
+                        <i class="ri-wallet-3-line"></i> {{ __('Pay from Balance') }}
+                    </button>
+                @endif
             </div>
         </div>
     </div>
@@ -78,6 +99,12 @@
                 <label class="form-label">{{ __('Amount') }} <span style="color: red;">*</span></label>
                 <input type="number" step="0.01" name="amount" class="form-control" required value="{{ $project->agreed_price }}">
             </div>
+            @if($clientBalance > 0)
+                <label style="display: inline-flex; align-items: center; gap: 8px; height: 48px; padding: 0 12px; background: rgba(139,92,246,0.08); border: 1px solid rgba(139,92,246,0.25); border-radius: var(--radius-md); cursor: pointer; font-size: 0.85rem; font-weight: 600;">
+                    <input type="checkbox" name="deduct_from_wallet" value="1" checked style="width: 16px; height: 16px; accent-color: #8b5cf6;">
+                    <span>{{ __('Deduct from Balance') }} ({{ number_format($clientBalance, 2) }})</span>
+                </label>
+            @endif
             <button type="submit" class="btn btn-primary" style="height: 48px;">
                 <i class="ri-add-line"></i> {{ __('Add Cycle') }}
             </button>
@@ -134,6 +161,14 @@
                                     <div style="display: flex; gap: 6px; justify-content: center; align-items: center;">
                                         <!-- Quick add payment for this cycle -->
                                         @if($cycle->due_amount > 0)
+                                            @if($clientBalance > 0)
+                                                <form action="{{ route('admin.projects.cycles.wallet.deduct', $cycle->id) }}" method="POST" style="margin:0;">
+                                                    @csrf
+                                                    <button type="submit" class="btn btn-icon" style="background: rgba(139,92,246,0.14); color: #8b5cf6; border: 1px solid rgba(139,92,246,0.3);" title="{{ __('Pay from Client Balance') }}">
+                                                        <i class="ri-wallet-3-fill"></i>
+                                                    </button>
+                                                </form>
+                                            @endif
                                             <button type="button" class="btn btn-icon btn-primary" title="{{ __('Add Installment for this Cycle') }}" onclick="selectCycleForPayment({{ $cycle->id }}, '{{ $cycle->billing_date->format('M Y') }}', {{ $cycle->due_amount }})">
                                                 <i class="ri-add-circle-line"></i>
                                             </button>
@@ -269,6 +304,11 @@
                             <tr>
                                 <td style="padding: 12px 16px; font-weight: 600;">
                                     {{ $payment->title }}
+                                    @if($payment->from_wallet)
+                                        <span class="badge" style="background: rgba(139,92,246,0.12); color: #8b5cf6; font-size: 0.72rem; margin-inline-start: 6px;">
+                                            <i class="ri-wallet-3-line"></i> {{ __('From Balance') }}
+                                        </span>
+                                    @endif
                                     @if($payment->notes)
                                         <div style="font-size: 0.8rem; color: var(--text-secondary); font-weight: normal;">{{ $payment->notes }}</div>
                                     @endif
@@ -304,6 +344,14 @@
                                     @endif
                                 </td>
                                 <td style="padding: 12px 16px; text-align: center; display: flex; gap: 8px; justify-content: center;">
+                                    @if($payment->status !== 'paid' && $clientBalance > 0)
+                                        <form action="{{ route('admin.projects.payments.wallet.deduct', $payment->id) }}" method="POST" style="margin:0;">
+                                            @csrf
+                                            <button type="submit" class="btn btn-icon" style="background: rgba(139,92,246,0.14); color: #8b5cf6; border: 1px solid rgba(139,92,246,0.3);" title="{{ __('Pay from Client Balance') }}">
+                                                <i class="ri-wallet-3-fill"></i>
+                                            </button>
+                                        </form>
+                                    @endif
                                     <!-- Edit installment -->
                                     <button type="button" class="btn btn-icon btn-secondary" title="{{ __('Edit Installment') }}" onclick="openPaymentEdit(@js([
                                         'action' => route('admin.projects.payments.update', $payment->id),
@@ -487,4 +535,37 @@
             }
         }
     </script>
+    @if($clientBalance > 0 && $project->due_amount > 0 && !in_array($project->billing_type, ['monthly', 'yearly']))
+        @php $maxDeduct = round(min($clientBalance, $project->due_amount), 2); @endphp
+        <div id="walletDeductProjectModal" class="custom-modal-overlay" style="display: none;">
+            <div class="custom-modal" style="text-align: start; max-width: 440px;">
+                <h4 class="modal-title" style="margin-bottom: 14px;">
+                    <i class="ri-wallet-3-line" style="color: #8b5cf6;"></i> {{ __('Pay from Client Balance') }}
+                </h4>
+                <p style="font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 14px;">
+                    {{ __('Available Balance:') }} <strong style="color: #8b5cf6;">{{ number_format($clientBalance, 2) }}</strong>
+                    | {{ __('Remaining Due:') }} <strong style="color: var(--red);">{{ number_format($project->due_amount, 2) }}</strong>
+                </p>
+                <form method="POST" action="{{ route('admin.projects.wallet.deduct', $project->id) }}">
+                    @csrf
+                    <div class="form-group" style="margin-bottom: 12px;">
+                        <label class="form-label">{{ __('Amount to Deduct') }} <span style="color: red;">*</span></label>
+                        <input type="number" step="0.01" min="0.01" max="{{ $maxDeduct }}" name="amount" class="form-control" required value="{{ $maxDeduct }}">
+                    </div>
+                    <div class="form-group" style="margin-bottom: 12px;">
+                        <label class="form-label">{{ __('Date') }}</label>
+                        <input type="date" name="transaction_date" class="form-control" value="{{ date('Y-m-d') }}">
+                    </div>
+                    <div class="form-group" style="margin-bottom: 12px;">
+                        <label class="form-label">{{ __('Title / Description') }}</label>
+                        <input type="text" name="title" class="form-control" placeholder="{{ __('Paid from Client Balance') }}">
+                    </div>
+                    <div style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 18px;">
+                        <button type="button" class="btn btn-secondary" onclick="closeEditModal('walletDeductProjectModal')">{{ __('Cancel') }}</button>
+                        <button type="submit" class="btn btn-primary" style="background: #8b5cf6; border-color: #8b5cf6;">{{ __('Confirm Deduction') }}</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    @endif
 @endsection

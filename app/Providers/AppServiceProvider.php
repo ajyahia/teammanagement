@@ -20,5 +20,9 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         \Illuminate\Pagination\Paginator::useBootstrapFive();
+
+        $locale = config('app.locale', 'ar');
+        \Illuminate\Support\Facades\App::setLocale($locale);
+        \Carbon\Carbon::setLocale($locale);
     }
 }

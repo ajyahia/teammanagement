@@ -10,7 +10,7 @@ class ClientController extends Controller
 {
     public function index()
     {
-        $clients = Client::latest()->paginate(10);
+        $clients = Client::with('walletTransactions')->latest()->paginate(10);
         return view('admin.clients.index', compact('clients'));
     }
 
@@ -35,14 +35,23 @@ class ClientController extends Controller
 
     public function show(Client $client)
     {
-        $client->load(['projects.service', 'projects.payments', 'projects.employees']);
+        $client->load([
+            'projects.service',
+            'projects.payments',
+            'projects.cycles.payments',
+            'projects.employees',
+            'walletTransactions.project.service',
+            'walletTransactions.cycle',
+            'walletTransactions.creator',
+        ]);
         
         $totalProjects = $client->projects->count();
         $totalRevenue = $client->projects->sum('total_revenue');
         $totalPaid = $client->projects->sum('total_paid');
         $totalDue = $client->projects->sum('due_amount');
+        $walletBalance = $client->wallet_balance;
         
-        return view('admin.clients.show', compact('client', 'totalProjects', 'totalRevenue', 'totalPaid', 'totalDue'));
+        return view('admin.clients.show', compact('client', 'totalProjects', 'totalRevenue', 'totalPaid', 'totalDue', 'walletBalance'));
     }
 
     public function edit(Client $client)

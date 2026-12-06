@@ -83,7 +83,7 @@ class ProjectPaymentController extends Controller
         return back()->with('success', __('Installments generated successfully.'));
     }
 
-    public function update(Request $request, ProjectPayment $payment)
+    public function update(Request $request, ProjectPayment $payment, \App\Services\ClientWalletService $wallet)
     {
         $data = $request->validate([
             'cycle_id' => 'nullable|exists:project_cycles,id',
@@ -108,11 +108,23 @@ class ProjectPaymentController extends Controller
                 ?? ($payment->status === 'paid' && $payment->paid_at ? $payment->paid_at : now());
         } else {
             $data['paid_at'] = null;
+            if ($payment->from_wallet) {
+                $wallet->reversePaymentDeduction($payment);
+                $data['from_wallet'] = false;
+            }
         }
 
         $oldCycle = $payment->cycle;
         $payment->update($data);
         $payment->load('cycle');
+
+        if ($payment->from_wallet && $payment->status === 'paid' && $payment->walletTransaction) {
+            $payment->walletTransaction->update([
+                'amount' => $payment->amount,
+                'project_cycle_id' => $payment->cycle_id,
+                'transaction_date' => $payment->paid_at ?? now()->toDateString(),
+            ]);
+        }
 
         if ($oldCycle) {
             $oldCycle->syncPaidStatus();
@@ -124,9 +136,12 @@ class ProjectPaymentController extends Controller
         return back()->with('success', __('Payment/Installment updated successfully.'));
     }
 
-    public function destroy(ProjectPayment $payment)
+    public function destroy(ProjectPayment $payment, \App\Services\ClientWalletService $wallet)
     {
         $cycle = $payment->cycle;
+        if ($payment->from_wallet) {
+            $wallet->reversePaymentDeduction($payment);
+        }
         $payment->delete();
 
         if ($cycle) {
