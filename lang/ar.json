@@ -930,5 +930,12 @@
     "Deducted :amount from client balance.": "تم خصم :amount من رصيد العميل.",
     "Deducted :amount from client balance for this cycle.": "تم خصم :amount من رصيد العميل لهذه الدورة.",
     "Deducted :amount from client balance for this installment.": "تم خصم :amount من رصيد العميل لهذا القسط.",
-    ":count paid (fully or partially) from client balances.": "وتم سداد :count (كلياً أو جزئياً) من أرصدة العملاء."
+    ":count paid (fully or partially) from client balances.": "وتم سداد :count (كلياً أو جزئياً) من أرصدة العملاء.",
+    "Search conversations...": "ابحث في المحادثات...",
+    "View Project": "عرض المشروع",
+    "Select a conversation to start chatting": "اختر محادثة للبدء في المراسلة",
+    "You": "أنت",
+    "Today": "اليوم",
+    "Yesterday": "أمس",
+    "Press Enter to send, Shift+Enter for new line": "اضغط Enter للإرسال، و Shift+Enter لسطر جديد"
 }

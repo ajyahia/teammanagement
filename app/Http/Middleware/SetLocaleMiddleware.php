@@ -19,7 +19,7 @@ class SetLocaleMiddleware
     public function handle(Request $request, Closure $next): Response
     {
         // Set locale from session if set, default to ar
-        $appLocale = Session::get('locale', config('app.locale', 'ar'));
+        $appLocale = Session::get('locale', 'ar');
         if (!in_array($appLocale, ['ar', 'en'], true)) {
             $appLocale = 'ar';
         }
