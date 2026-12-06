@@ -62,6 +62,11 @@ Route::middleware('auth:client')->prefix('client')->name('client.')->group(funct
 });
 
 // Partner Portal
+Route::get('/partner', function () {
+    return auth('partner')->check()
+        ? redirect()->route('partner.projects.index')
+        : redirect()->route('partner.login');
+});
 Route::middleware('guest:partner')->prefix('partner')->name('partner.')->group(function () {
     Route::get('/login', [\App\Http\Controllers\Partner\PartnerPortalController::class, 'showLoginForm'])->name('login');
     Route::post('/login', [\App\Http\Controllers\Partner\PartnerPortalController::class, 'login']);

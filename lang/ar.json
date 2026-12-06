@@ -937,5 +937,11 @@
     "You": "أنت",
     "Today": "اليوم",
     "Yesterday": "أمس",
-    "Press Enter to send, Shift+Enter for new line": "اضغط Enter للإرسال، و Shift+Enter لسطر جديد"
+    "Press Enter to send, Shift+Enter for new line": "اضغط Enter للإرسال، و Shift+Enter لسطر جديد",
+    "Partner Dashboard": "لوحة تحكم الشريك",
+    "Here is a summary of your shared projects, sales income, and payments.": "إليك ملخص مشاريعك المشتركة، إيرادات المبيعات، والمدفوعات.",
+    "Sales & Profit Breakdown": "تفاصيل المبيعات والأرباح",
+    "Agreement & Payments": "الاتفاق والمدفوعات",
+    "Payment Progress": "نسبة السداد",
+    "Your shared projects will appear here once added.": "ستظهر مشاريعك المشتركة هنا بمجرد إضافتها."
 }

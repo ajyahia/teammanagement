@@ -43,14 +43,15 @@ class PartnerPortalController extends Controller
 
     public function index()
     {
-        $projects = Auth::guard('partner')->user()->projects()->with('sales.payments', 'installments')->get();
+        $partner = Auth::guard('partner')->user();
+        $projects = $partner->projects()->with('sales.payments', 'installments', 'messages')->get();
 
         // Most partners have a single project: take them straight to it
         if ($projects->count() === 1 && !request()->boolean('all')) {
             return redirect()->route('partner.projects.show', $projects->first());
         }
 
-        return view('partner.index', compact('projects'));
+        return view('partner.index', compact('partner', 'projects'));
     }
 
     public function show(PartnerProject $project, string $section = 'overview')
@@ -88,15 +89,37 @@ class PartnerPortalController extends Controller
         return redirect()->route('partner.profile.edit')->with('success', __('Profile updated successfully.'));
     }
 
-    /** One project goes straight to its conversation; several get a list. */
-    public function messages()
+    /** One project goes straight to its conversation; several get a split-pane chat view. */
+    public function messages(Request $request)
     {
-        $projects = Auth::guard('partner')->user()->projects()->with('messages')->get();
+        $projects = Auth::guard('partner')->user()->projects()
+            ->with('messages')
+            ->withCount('messages')
+            ->withMax('messages', 'created_at')
+            ->get()
+            ->sortByDesc(fn($p) => $p->messages_max_created_at ?? $p->created_at)
+            ->values();
+
         if ($projects->count() === 1) {
             return redirect()->route('partner.projects.messages.show', $projects->first());
         }
 
-        return view('partner.messages_index', compact('projects'));
+        $requestedId = (int) $request->query('project');
+        $activeProject = $requestedId
+            ? $projects->firstWhere('id', $requestedId)
+            : $projects->first();
+
+        if ($activeProject) {
+            $updated = $activeProject->messages()
+                ->where('sender', 'admin')
+                ->whereNull('read_at')
+                ->update(['read_at' => now()]);
+            if ($updated > 0) {
+                $activeProject->load('messages');
+            }
+        }
+
+        return view('partner.messages_index', compact('projects', 'activeProject'));
     }
 
     public function projectMessages(PartnerProject $project)
