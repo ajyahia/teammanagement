@@ -67,7 +67,7 @@
 
         .form-group {
             margin-bottom: 20px;
-            text-align: left;
+            text-align: start;
         }
 
         .form-label {
@@ -131,16 +131,16 @@
             @csrf
 
             <div class="form-group">
-                <label class="form-label">{{ __('Email Address') }}</label>
-                <input type="email" name="email" class="form-control" value="{{ old('email') }}" required autofocus>
-                @error('email')
+                <label class="form-label">{{ __('Username or Email') }}</label>
+                <input type="text" name="username" class="form-control" value="{{ old('username') }}" required autofocus autocomplete="username">
+                @error('username')
                     <div class="error-message">{{ $message }}</div>
                 @enderror
             </div>
 
             <div class="form-group">
                 <label class="form-label">{{ __('Password') }}</label>
-                <input type="password" name="password" class="form-control" required>
+                <input type="password" name="password" class="form-control" required autocomplete="current-password">
             </div>
 
             <button type="submit" class="btn-primary">

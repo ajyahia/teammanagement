@@ -33,10 +33,10 @@ class EmployeeDashboardController extends Controller
         $date = date('Y-m-d');
         $dayOfWeek = (int) date('w', strtotime($date));
         $weeklyHolidaysJson = \App\Models\Setting::getVal('weekly_holidays', '[]');
-        $weeklyHolidays = json_decode($weeklyHolidaysJson, true) ?? [];
-        $isWeeklyHoliday = in_array($dayOfWeek, $weeklyHolidays);
+        $weeklyHolidays = array_map('intval', json_decode($weeklyHolidaysJson, true) ?? []);
+        $isWeeklyHoliday = in_array($dayOfWeek, $weeklyHolidays, true);
 
-        $specificHoliday = \App\Models\SpecificHoliday::where('date', $date)->first();
+        $specificHoliday = \App\Models\SpecificHoliday::whereDate('date', $date)->first();
         $isHoliday = $isWeeklyHoliday || $specificHoliday !== null;
 
         $holidayName = '';
@@ -47,7 +47,7 @@ class EmployeeDashboardController extends Controller
         }
 
         $todayRecord = AttendanceRecord::where('user_id', $userId)
-            ->where('date', date('Y-m-d'))
+            ->whereDate('date', date('Y-m-d'))
             ->first();
 
         return view('employee.dashboard', compact('stats', 'isHoliday', 'holidayName', 'todayRecord'));

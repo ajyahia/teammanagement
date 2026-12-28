@@ -301,7 +301,7 @@
             <div>
                 <h3 style="margin: 0; font-family: var(--font-title); font-weight: 700;">{{ __('Manage Daily Attendance') }}</h3>
                 <p style="color: var(--text-secondary); font-size: 0.85rem; margin: 4px 0 0;">
-                    {{ __('Checked employees will be marked as Present, unchecked as Absent.') }}
+                    {{ __('Present = normal day | Absent = 1 day deduction (of 26) | Vacation = 0.5 day deduction. You can disable deduction for any employee below.') }}
                 </p>
             </div>
             
@@ -318,11 +318,11 @@
     </div>
 
     @if($isHoliday)
-        <div class="card" style="text-align: center; padding: 50px 20px; border-color: rgba(241, 154, 26, 0.2); background: linear-gradient(135deg, rgba(241, 154, 26, 0.05) 0%, rgba(255, 199, 60, 0.05) 100%);">
-            <i class="ri-calendar-close-fill" style="font-size: 4rem; color: var(--orange); text-shadow: 0 0 20px rgba(241, 154, 26, 0.4); display: block; margin-bottom: 20px;"></i>
-            <h3 style="font-family: var(--font-title); font-size: 1.5rem; font-weight: 700; margin-bottom: 10px;">{{ __('Holiday / Weekend') }}</h3>
-            <p style="color: var(--text-secondary); max-width: 500px; margin: 0 auto 20px; font-size: 0.95rem;">
-                {{ __('Attendance registration is disabled because this day is marked as a holiday.') }}
+        <div class="card" style="text-align: center; padding: 36px 20px; margin-bottom: 20px; border-color: rgba(241, 154, 26, 0.2); background: linear-gradient(135deg, rgba(241, 154, 26, 0.05) 0%, rgba(255, 199, 60, 0.05) 100%);">
+            <i class="ri-calendar-close-fill" style="font-size: 3.2rem; color: var(--orange); display: block; margin-bottom: 12px;"></i>
+            <h3 style="font-family: var(--font-title); font-size: 1.4rem; font-weight: 700; margin-bottom: 8px;">{{ __('Holiday / Weekend') }}</h3>
+            <p style="color: var(--text-secondary); max-width: 560px; margin: 0 auto 14px; font-size: 0.9rem;">
+                {{ __('Regular attendance is disabled on holidays. You can still record employees who worked on this holiday below (compensated at 2x daily wage).') }}
             </p>
             @if($holidayName)
                 <span class="badge badge-vacation" style="font-size: 0.9rem; padding: 6px 16px; border-radius: var(--radius-sm);">
@@ -330,6 +330,54 @@
                 </span>
             @endif
         </div>
+
+        @if($employees->count() > 0)
+            <form method="POST" action="{{ route('admin.attendance.bulk_store') }}">
+                @csrf
+                <input type="hidden" name="date" value="{{ $date }}">
+                <input type="hidden" name="is_holiday_work" value="1">
+                <div class="card" style="padding: 20px;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 16px;">
+                        <div>
+                            <h4 style="margin: 0; font-family: var(--font-title); display: flex; align-items: center; gap: 8px;">
+                                <i class="ri-flashlight-line" style="color: var(--orange);"></i>
+                                {{ __('Holiday Work (2x Daily Wage)') }}
+                            </h4>
+                            <p style="margin: 4px 0 0; font-size: 0.82rem; color: var(--text-secondary);">
+                                {{ __('Select any employee who worked on this holiday to credit them with double daily pay.') }}
+                            </p>
+                        </div>
+                        <button type="submit" class="btn btn-primary" style="background: var(--orange); border-color: var(--orange);">
+                            <i class="ri-save-3-fill"></i> {{ __('Save Holiday Work') }}
+                        </button>
+                    </div>
+
+                    <div style="display: flex; flex-direction: column; gap: 10px;">
+                        @foreach($employees as $emp)
+                            @php
+                                $rec = $attendanceRecords->get($emp->id);
+                                $workedHoliday = $rec && $rec->holiday_work;
+                            @endphp
+                            <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; padding: 12px 16px; border-radius: var(--radius-md); border: 1px solid {{ $workedHoliday ? 'rgba(245,158,11,0.45)' : 'var(--border-color)' }}; background: {{ $workedHoliday ? 'rgba(245,158,11,0.08)' : 'var(--bg-hover)' }};">
+                                <label style="display: flex; align-items: center; gap: 12px; cursor: pointer; margin: 0;">
+                                    <input type="checkbox" name="holiday_work_ids[]" value="{{ $emp->id }}" {{ $workedHoliday ? 'checked' : '' }} style="width: 18px; height: 18px; accent-color: var(--orange);">
+                                    <div>
+                                        <div style="font-weight: 700;">{{ $emp->name }}</div>
+                                        <div style="font-size: 0.8rem; color: var(--text-secondary);">{{ $emp->job_title }}</div>
+                                    </div>
+                                </label>
+                                <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+                                    <input type="text" name="notes[{{ $emp->id }}]" value="{{ $rec?->notes }}" placeholder="{{ __('Notes / Detail') }}" class="form-control" style="padding: 6px 12px; font-size: 0.85rem; width: 220px;">
+                                    @if($workedHoliday)
+                                        <span class="badge badge-vacation"><i class="ri-flashlight-fill"></i> {{ __('2x Day Credited') }}</span>
+                                    @endif
+                                </div>
+                            </div>
+                        @endforeach
+                    </div>
+                </div>
+            </form>
+        @endif
     @else
         <!-- Bulk Form -->
         <form id="bulk-attendance-form" method="POST" action="{{ route('admin.attendance.bulk_store') }}">
@@ -372,20 +420,31 @@
 
             <!-- Employee Checkbox Cards List -->
             <div class="attendance-cards-list">
-                @foreach($employees as $emp)
+                @forelse($employees as $emp)
                     @php
                         $record = $attendanceRecords->get($emp->id);
-                        $status = $record ? $record->status : 'none';
                         $notes = $record ? $record->notes : '';
-                        // A past/today working day with no saved record counts as present by default
-                        $isRecordedPresent = ($record && $record->status === 'present') || (!$record && $date <= date('Y-m-d'));
-                        $isOther = in_array($status, ['vacation', 'excused']);
+                        $noDeduction = $record ? (bool) $record->no_deduction : false;
+                        $isLate = $record ? (bool) $record->is_late : false;
+                        $overtimeHours = $record ? (float) $record->overtime_hours : 0.0;
+                        // Effective status for this employee on this date
+                        if ($record) {
+                            $effectiveStatus = $record->status;
+                        } elseif (in_array($emp->id, $impliedPresentIds ?? [], true)) {
+                            $effectiveStatus = 'present';
+                        } else {
+                            $effectiveStatus = 'absent';
+                        }
+                        $status = $effectiveStatus;
+                        $isRecordedPresent = $effectiveStatus === 'present';
+                        $isOther = in_array($effectiveStatus, ['vacation', 'excused'], true);
+                        $isDeductibleStatus = in_array($effectiveStatus, ['absent', 'vacation'], true);
                     @endphp
                     
                     <div class="attendance-check-card {{ $isRecordedPresent ? 'is-present' : ($isOther ? 'is-other' : 'is-absent') }}" id="card-{{ $emp->id }}" onclick="handleCardClick(event, {{ $emp->id }})">
                         <!-- Custom Checkbox & Employee Info -->
                         <label class="attendance-checkbox-label" for="check-{{ $emp->id }}">
-                            <input type="checkbox" name="present_ids[]" value="{{ $emp->id }}" id="check-{{ $emp->id }}" class="custom-check-input attendance-checkbox" {{ $isRecordedPresent ? 'checked' : '' }} onchange="updateCardState({{ $emp->id }})">
+                            <input type="checkbox" name="present_ids[]" value="{{ $emp->id }}" id="check-{{ $emp->id }}" class="custom-check-input attendance-checkbox" {{ $isRecordedPresent ? 'checked' : '' }} onchange="handleCheckboxChange({{ $emp->id }})">
                             
                             <div class="custom-check-box" id="box-{{ $emp->id }}">
                                 <i class="ri-check-line"></i>
@@ -405,17 +464,35 @@
                             </div>
                         </label>
 
-                        <!-- Live Status Indicator & Detail Drawer Toggle -->
-                        <div style="display: flex; align-items: center; gap: 14px;" onclick="event.stopPropagation();">
-                            <span class="badge" id="badge-{{ $emp->id }}" style="font-size: 0.85rem; padding: 6px 14px; min-width: 90px; text-align: center;">
+                        <!-- Live Status Indicator, Quick Toggles & Detail Drawer Toggle -->
+                        <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;" onclick="event.stopPropagation();">
+                            <button type="button"
+                                    id="late-btn-{{ $emp->id }}"
+                                    onclick="toggleLate({{ $emp->id }})"
+                                    style="display: {{ $isRecordedPresent ? 'inline-flex' : 'none' }}; align-items: center; gap: 5px; padding: 6px 12px; border-radius: var(--radius-sm); font-size: 0.8rem; font-weight: 600; cursor: pointer; transition: all 0.2s; border: 1px solid {{ $isLate ? 'rgba(245,158,11,0.5)' : 'var(--border-color)' }}; background: {{ $isLate ? 'rgba(245,158,11,0.16)' : 'var(--bg-hover)' }}; color: {{ $isLate ? 'var(--orange)' : 'var(--text-secondary)' }};"
+                                    title="{{ __('Mark unexcused lateness (affects 5% commitment bonus)') }}">
+                                <i class="ri-alarm-warning-line"></i>
+                                <span>{{ $isLate ? __('Late') : __('On Time') }}</span>
+                            </button>
+
+                            <button type="button"
+                                    id="nodeduct-btn-{{ $emp->id }}"
+                                    onclick="toggleNoDeduction({{ $emp->id }})"
+                                    style="display: {{ $isDeductibleStatus ? 'inline-flex' : 'none' }}; align-items: center; gap: 6px; padding: 6px 12px; border-radius: var(--radius-sm); font-size: 0.8rem; font-weight: 600; cursor: pointer; transition: all 0.2s; border: 1px solid {{ $noDeduction ? 'rgba(34,197,94,0.45)' : 'var(--border-color)' }}; background: {{ $noDeduction ? 'rgba(34,197,94,0.14)' : 'var(--bg-hover)' }}; color: {{ $noDeduction ? '#22c55e' : 'var(--text-secondary)' }};"
+                                    title="{{ __('Toggle salary deduction for this day') }}">
+                                <i class="{{ $noDeduction ? 'ri-shield-check-fill' : 'ri-money-dollar-circle-line' }}"></i>
+                                <span>{{ $noDeduction ? __('No Deduction') : __('Deduct from Salary') }}</span>
+                            </button>
+
+                            <span class="badge" id="badge-{{ $emp->id }}" style="font-size: 0.85rem; padding: 6px 14px; min-width: 110px; text-align: center;">
                                 @if($isRecordedPresent)
-                                    <span style="color: #22c55e;"><i class="ri-check-line"></i> {{ __('Present') }}</span>
+                                    <span style="color: #22c55e;"><i class="ri-check-line"></i> {{ __('Present') }}@if($isLate) · {{ __('Late') }}@endif</span>
                                 @elseif($status === 'vacation')
-                                    <span style="color: var(--orange);"><i class="ri-plane-line"></i> {{ __('Vacation') }}</span>
+                                    <span style="color: var(--orange);"><i class="ri-plane-line"></i> {{ __('Vacation') }} · {{ $noDeduction ? __('No Deduction') : __('0.5 Day') }}</span>
                                 @elseif($status === 'excused')
                                     <span style="color: var(--color-primary);"><i class="ri-time-line"></i> {{ __('Excused') }}</span>
                                 @else
-                                    <span style="color: #ef4444;"><i class="ri-close-line"></i> {{ __('Absent') }}</span>
+                                    <span style="color: #ef4444;"><i class="ri-close-line"></i> {{ __('Absent') }} · {{ $noDeduction ? __('No Deduction') : __('1 Day') }}</span>
                                 @endif
                             </span>
 
@@ -426,16 +503,33 @@
                         </div>
                     </div>
 
-                    <!-- Hidden Drawer for Notes / Status Override (Vacation / Excused) -->
-                    <div id="drawer-{{ $emp->id }}" style="display: {{ $notes || $isOther ? 'block' : 'none' }}; background: rgba(0,0,0,0.15); border: 1px dashed var(--border-color); border-radius: var(--radius-md); padding: 14px 18px; margin-top: -6px; margin-bottom: 6px;" onclick="event.stopPropagation();">
-                        <div style="display: flex; gap: 12px; align-items: center; flex-wrap: wrap;">
-                            <div style="flex: 0 0 180px; max-width: 100%;">
-                                <label style="font-size: 0.75rem; color: var(--text-secondary); display: block; margin-bottom: 4px; white-space: nowrap;">{{ __('Special Status Override') }}</label>
+                    <!-- Hidden Drawer for Notes / Status / No Deduction / Late / Overtime -->
+                    <div id="drawer-{{ $emp->id }}" style="display: {{ $notes || $isOther || $noDeduction || $isLate || $overtimeHours > 0 ? 'block' : 'none' }}; background: rgba(0,0,0,0.15); border: 1px dashed var(--border-color); border-radius: var(--radius-md); padding: 14px 18px; margin-top: -6px; margin-bottom: 6px;" onclick="event.stopPropagation();">
+                        <div style="display: flex; gap: 14px; align-items: flex-end; flex-wrap: wrap;">
+                            <div style="flex: 0 0 200px; max-width: 100%;">
+                                <label style="font-size: 0.75rem; color: var(--text-secondary); display: block; margin-bottom: 4px; white-space: nowrap;">{{ __('Status') }}</label>
                                 <select name="statuses[{{ $emp->id }}]" id="status-override-{{ $emp->id }}" class="form-control" style="width: 100%; box-sizing: border-box; padding: 6px 10px; font-size: 0.85rem; text-overflow: ellipsis;" onchange="handleOverrideChange({{ $emp->id }})">
-                                    <option value="">—</option>
-                                    <option value="vacation" {{ $status === 'vacation' ? 'selected' : '' }}>{{ __('Vacation') }}</option>
-                                    <option value="excused" {{ $status === 'excused' ? 'selected' : '' }}>{{ __('Excused') }}</option>
+                                    <option value="present" {{ $effectiveStatus === 'present' ? 'selected' : '' }}>{{ __('Present') }}</option>
+                                    <option value="absent" {{ $effectiveStatus === 'absent' ? 'selected' : '' }}>{{ __('Absent') }} ({{ __('1 Day') }})</option>
+                                    <option value="vacation" {{ $effectiveStatus === 'vacation' ? 'selected' : '' }}>{{ __('Vacation') }} ({{ __('0.5 Day') }})</option>
+                                    <option value="excused" {{ $effectiveStatus === 'excused' ? 'selected' : '' }}>{{ __('Excused') }}</option>
                                 </select>
+                            </div>
+                            <div id="late-wrap-{{ $emp->id }}" style="display: {{ $isRecordedPresent ? 'flex' : 'none' }}; align-items: center; gap: 12px; flex-wrap: wrap;">
+                                <label style="display: inline-flex; align-items: center; gap: 8px; padding: 7px 12px; border-radius: var(--radius-sm); background: rgba(245,158,11,0.08); border: 1px solid rgba(245,158,11,0.3); cursor: pointer; font-size: 0.84rem; font-weight: 600; color: var(--text-primary); margin: 0;">
+                                    <input type="checkbox" name="late_ids[]" value="{{ $emp->id }}" id="is-late-{{ $emp->id }}" {{ $isLate ? 'checked' : '' }} onchange="updateCardState({{ $emp->id }})" style="width: 16px; height: 16px; accent-color: var(--orange);">
+                                    <span>{{ __('Unexcused Lateness') }}</span>
+                                </label>
+                                <div style="width: 150px;">
+                                    <label style="font-size: 0.75rem; color: var(--text-secondary); display: block; margin-bottom: 4px; white-space: nowrap;">{{ __('Overtime Hours (1h = 2h)') }}</label>
+                                    <input type="number" step="0.5" min="0" max="24" name="overtime_hours[{{ $emp->id }}]" id="overtime-{{ $emp->id }}" value="{{ $overtimeHours > 0 ? $overtimeHours : '' }}" placeholder="0" class="form-control" style="padding: 6px 10px; font-size: 0.85rem;">
+                                </div>
+                            </div>
+                            <div id="nodeduct-wrap-{{ $emp->id }}" style="display: {{ $isDeductibleStatus ? 'flex' : 'none' }}; align-items: center;">
+                                <label style="display: inline-flex; align-items: center; gap: 8px; padding: 7px 12px; border-radius: var(--radius-sm); background: rgba(34,197,94,0.08); border: 1px solid rgba(34,197,94,0.28); cursor: pointer; font-size: 0.84rem; font-weight: 600; color: var(--text-primary); margin: 0;">
+                                    <input type="checkbox" name="no_deduction_ids[]" value="{{ $emp->id }}" id="no-deduction-{{ $emp->id }}" {{ $noDeduction ? 'checked' : '' }} onchange="updateCardState({{ $emp->id }})" style="width: 16px; height: 16px; accent-color: #22c55e;">
+                                    <span>{{ __('Do not deduct from salary') }}</span>
+                                </label>
                             </div>
                             <div style="flex: 1; min-width: 200px;">
                                 <label style="font-size: 0.75rem; color: var(--text-secondary); display: block; margin-bottom: 4px;">{{ __('Notes / Detail') }}</label>
@@ -443,7 +537,12 @@
                             </div>
                         </div>
                     </div>
-                @endforeach
+                @empty
+                    <div class="card" style="text-align: center; padding: 40px;">
+                        <i class="ri-user-unfollow-line" style="font-size: 3rem; color: var(--text-secondary); display: block; margin-bottom: 10px; opacity: 0.5;"></i>
+                        <p style="color: var(--text-secondary); margin: 0;">{{ __('No active employees found for this date.') }}</p>
+                    </div>
+                @endforelse
             </div>
 
             <!-- Sticky Bottom Save Bar -->
@@ -471,30 +570,40 @@
     <script src="https://cdn.jsdelivr.net/npm/flatpickr/dist/l10n/ar.js"></script>
     <script>
         document.addEventListener('DOMContentLoaded', function () {
-            // Initialize Flatpickr for custom date picker
-            const localeStr = "{{ app()->getLocale() === 'ar' ? 'ar' : 'default' }}";
-            const weeklyHolidays = @json($weeklyHolidays ?? []);
-            flatpickr("#date", {
-                locale: localeStr,
-                dateFormat: "Y-m-d",
-                defaultDate: "{{ $date }}",
-                disableMobile: true,
-                disable: [
-                    function(date) {
-                        return weeklyHolidays.includes(date.getDay());
+            // Initialize Flatpickr for custom date picker (with safe fallback if CDN/locale fails)
+            const dateInput = document.getElementById('date');
+            const wantsAr = {{ app()->getLocale() === 'ar' ? 'true' : 'false' }};
+            const weeklyHolidays = @json($weeklyHolidays ?? []).map(Number);
+
+            if (dateInput && typeof flatpickr === 'function') {
+                const useAr = wantsAr && flatpickr.l10ns && flatpickr.l10ns.ar;
+                flatpickr("#date", {
+                    locale: useAr ? 'ar' : 'default',
+                    dateFormat: "Y-m-d",
+                    defaultDate: "{{ $date }}",
+                    disableMobile: true,
+                    disable: [
+                        function(date) {
+                            return weeklyHolidays.includes(date.getDay());
+                        }
+                    ],
+                    onChange: function(selectedDates, dateStr, instance) {
+                        if (dateStr) {
+                            instance.element.closest('form').submit();
+                        }
                     }
-                ],
-                onChange: function(selectedDates, dateStr, instance) {
-                    instance.element.closest('form').submit();
-                }
-            });
+                });
+            } else if (dateInput) {
+                dateInput.removeAttribute('readonly');
+                dateInput.type = 'date';
+            }
 
             recalculateCounters();
         });
 
         function handleCardClick(event, empId) {
             // The label (checkbox, avatar, name) already toggles the checkbox natively;
-            // toggling here too would flip it twice and leave it unchecked (= absent).
+            // toggling here too would flip it twice and leave it unchanged.
             const tag = event.target.tagName.toLowerCase();
             if (tag === 'input' || tag === 'select' || tag === 'textarea' || event.target.closest('button, label, select, input')) {
                 return;
@@ -502,6 +611,32 @@
             const checkbox = document.getElementById('check-' + empId);
             if (checkbox) {
                 checkbox.checked = !checkbox.checked;
+                handleCheckboxChange(empId);
+            }
+        }
+
+        function handleCheckboxChange(empId) {
+            // Sync dropdown with checkbox: checked = present, unchecked = absent
+            const checkbox = document.getElementById('check-' + empId);
+            const overrideSelect = document.getElementById('status-override-' + empId);
+            if (overrideSelect && checkbox) {
+                overrideSelect.value = checkbox.checked ? 'present' : 'absent';
+            }
+            updateCardState(empId);
+        }
+
+        function toggleLate(empId) {
+            const cb = document.getElementById('is-late-' + empId);
+            if (cb) {
+                cb.checked = !cb.checked;
+                updateCardState(empId);
+            }
+        }
+
+        function toggleNoDeduction(empId) {
+            const cb = document.getElementById('no-deduction-' + empId);
+            if (cb) {
+                cb.checked = !cb.checked;
                 updateCardState(empId);
             }
         }
@@ -510,25 +645,64 @@
             const checkbox = document.getElementById('check-' + empId);
             const card = document.getElementById('card-' + empId);
             const badge = document.getElementById('badge-' + empId);
-            const overrideSelect = document.getElementById('status-override-{{ $emp->id ?? 0 }}') || document.getElementById('status-override-' + empId);
+            const overrideSelect = document.getElementById('status-override-' + empId);
+            const noDeductCb = document.getElementById('no-deduction-' + empId);
+            const noDeductBtn = document.getElementById('nodeduct-btn-' + empId);
+            const noDeductWrap = document.getElementById('nodeduct-wrap-' + empId);
+            const lateCb = document.getElementById('is-late-' + empId);
+            const lateBtn = document.getElementById('late-btn-' + empId);
+            const lateWrap = document.getElementById('late-wrap-' + empId);
             
-            const overrideVal = overrideSelect ? overrideSelect.value : '';
+            const statusVal = overrideSelect ? overrideSelect.value : (checkbox.checked ? 'present' : 'absent');
+            const noDeduct = noDeductCb ? noDeductCb.checked : false;
+            const isLate = lateCb ? lateCb.checked : false;
+            const showNoDeduct = (statusVal === 'vacation' || statusVal === 'absent');
+            const showLate = (statusVal === 'present');
 
-            if (overrideVal === 'vacation') {
+            if (!showNoDeduct && noDeductCb) {
+                noDeductCb.checked = false;
+            }
+            if (!showLate && lateCb) {
+                lateCb.checked = false;
+            }
+            if (lateBtn) {
+                lateBtn.style.display = showLate ? 'inline-flex' : 'none';
+                lateBtn.style.borderColor = isLate ? 'rgba(245,158,11,0.5)' : 'var(--border-color)';
+                lateBtn.style.background = isLate ? 'rgba(245,158,11,0.16)' : 'var(--bg-hover)';
+                lateBtn.style.color = isLate ? 'var(--orange)' : 'var(--text-secondary)';
+                lateBtn.innerHTML = '<i class="ri-alarm-warning-line"></i><span>' + (isLate ? '{{ __('Late') }}' : '{{ __('On Time') }}') + '</span>';
+            }
+            if (lateWrap) {
+                lateWrap.style.display = showLate ? 'flex' : 'none';
+            }
+            if (noDeductBtn) {
+                noDeductBtn.style.display = showNoDeduct ? 'inline-flex' : 'none';
+                noDeductBtn.style.borderColor = noDeduct ? 'rgba(34,197,94,0.45)' : 'var(--border-color)';
+                noDeductBtn.style.background = noDeduct ? 'rgba(34,197,94,0.14)' : 'var(--bg-hover)';
+                noDeductBtn.style.color = noDeduct ? '#22c55e' : 'var(--text-secondary)';
+                noDeductBtn.innerHTML = noDeduct
+                    ? '<i class="ri-shield-check-fill"></i><span>{{ __('No Deduction') }}</span>'
+                    : '<i class="ri-money-dollar-circle-line"></i><span>{{ __('Deduct from Salary') }}</span>';
+            }
+            if (noDeductWrap) {
+                noDeductWrap.style.display = showNoDeduct ? 'flex' : 'none';
+            }
+
+            if (statusVal === 'vacation') {
                 card.className = 'attendance-check-card is-other';
-                badge.innerHTML = '<span style="color: var(--orange);"><i class="ri-plane-line"></i> {{ __('Vacation') }}</span>';
+                badge.innerHTML = '<span style="color: var(--orange);"><i class="ri-plane-line"></i> {{ __('Vacation') }} · ' + (noDeduct ? '{{ __('No Deduction') }}' : '{{ __('0.5 Day') }}') + '</span>';
                 badge.style.background = 'rgba(245,158,11,0.15)';
-            } else if (overrideVal === 'excused') {
+            } else if (statusVal === 'excused') {
                 card.className = 'attendance-check-card is-other';
                 badge.innerHTML = '<span style="color: var(--color-primary);"><i class="ri-time-line"></i> {{ __('Excused') }}</span>';
                 badge.style.background = 'rgba(50,138,241,0.15)';
-            } else if (checkbox.checked) {
+            } else if (statusVal === 'present') {
                 card.className = 'attendance-check-card is-present';
-                badge.innerHTML = '<span style="color: #22c55e;"><i class="ri-check-line"></i> {{ __('Present') }}</span>';
+                badge.innerHTML = '<span style="color: #22c55e;"><i class="ri-check-line"></i> {{ __('Present') }}' + (isLate ? ' · {{ __('Late') }}' : '') + '</span>';
                 badge.style.background = 'rgba(34,197,94,0.15)';
             } else {
                 card.className = 'attendance-check-card is-absent';
-                badge.innerHTML = '<span style="color: #ef4444;"><i class="ri-close-line"></i> {{ __('Absent') }}</span>';
+                badge.innerHTML = '<span style="color: #ef4444;"><i class="ri-close-line"></i> {{ __('Absent') }} · ' + (noDeduct ? '{{ __('No Deduction') }}' : '{{ __('1 Day') }}') + '</span>';
                 badge.style.background = 'rgba(239,68,68,0.15)';
             }
 
@@ -538,9 +712,8 @@
         function handleOverrideChange(empId) {
             const overrideSelect = document.getElementById('status-override-' + empId);
             const checkbox = document.getElementById('check-' + empId);
-            if (overrideSelect && overrideSelect.value !== '') {
-                // If vacation or excused is chosen, uncheck present
-                checkbox.checked = false;
+            if (overrideSelect && checkbox) {
+                checkbox.checked = (overrideSelect.value === 'present');
             }
             updateCardState(empId);
         }
@@ -552,7 +725,7 @@
                 const empId = cb.value;
                 const overrideSelect = document.getElementById('status-override-' + empId);
                 if (overrideSelect) {
-                    overrideSelect.value = '';
+                    overrideSelect.value = checked ? 'present' : 'absent';
                 }
                 updateCardState(empId);
             });
@@ -567,13 +740,11 @@
             checkboxes.forEach(cb => {
                 const empId = cb.value;
                 const overrideSelect = document.getElementById('status-override-' + empId);
-                const overrideVal = overrideSelect ? overrideSelect.value : '';
+                const statusVal = overrideSelect ? overrideSelect.value : (cb.checked ? 'present' : 'absent');
 
-                if (overrideVal === 'vacation' || overrideVal === 'excused') {
-                    // Not counted as regular present
-                } else if (cb.checked) {
+                if (statusVal === 'present') {
                     presentCount++;
-                } else {
+                } else if (statusVal === 'absent') {
                     absentCount++;
                 }
             });

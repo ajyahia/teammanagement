@@ -18,17 +18,17 @@ class AdminAttendanceController extends Controller
         $employees = User::where('role', 'employee')->activeOn($date)->get();
         
         // Fetch all attendance records for this date, keyed by user_id
-        $attendanceRecords = AttendanceRecord::where('date', $date)
+        $attendanceRecords = AttendanceRecord::whereDate('date', $date)
             ->get()
             ->keyBy('user_id');
 
         // Check if date is a holiday (weekly or specific)
         $dayOfWeek = (int) date('w', strtotime($date));
         $weeklyHolidaysJson = \App\Models\Setting::getVal('weekly_holidays', '[]');
-        $weeklyHolidays = json_decode($weeklyHolidaysJson, true) ?? [];
-        $isWeeklyHoliday = in_array($dayOfWeek, $weeklyHolidays);
+        $weeklyHolidays = array_map('intval', json_decode($weeklyHolidaysJson, true) ?? []);
+        $isWeeklyHoliday = in_array($dayOfWeek, $weeklyHolidays, true);
 
-        $specificHoliday = \App\Models\SpecificHoliday::where('date', $date)->first();
+        $specificHoliday = \App\Models\SpecificHoliday::whereDate('date', $date)->first();
         $isHoliday = $isWeeklyHoliday || $specificHoliday !== null;
 
         $holidayName = '';
@@ -37,7 +37,27 @@ class AdminAttendanceController extends Controller
         } elseif ($isWeeklyHoliday) {
             $holidayName = __('Weekly Holiday');
         }
-        return view('admin.attendance.index', compact('employees', 'attendanceRecords', 'date', 'isHoliday', 'holidayName', 'weeklyHolidays'));
+
+        $attendanceService = app(\App\Services\AttendanceService::class);
+        $serviceHolidays = $attendanceService->holidays((int) date('m', strtotime($date)), (int) date('Y', strtotime($date)));
+        $impliedPresentIds = [];
+        if (!$isHoliday) {
+            foreach ($employees as $emp) {
+                if (!$attendanceRecords->has($emp->id) && $attendanceService->isImpliedPresent($emp, $date, $serviceHolidays)) {
+                    $impliedPresentIds[] = $emp->id;
+                }
+            }
+        }
+
+        return view('admin.attendance.index', compact(
+            'employees',
+            'attendanceRecords',
+            'date',
+            'isHoliday',
+            'holidayName',
+            'weeklyHolidays',
+            'impliedPresentIds'
+        ));
     }
 
     /**
@@ -49,14 +69,15 @@ class AdminAttendanceController extends Controller
             'user_id' => ['required', 'exists:users,id'],
             'date' => ['required', 'date'],
             'status' => ['required', 'in:present,absent,vacation,excused'],
+            'no_deduction' => ['nullable', 'boolean'],
             'notes' => ['nullable', 'string'],
         ]);
 
         // Holiday Check
         $date = $validatedData['date'];
         $dayOfWeek = (int) date('w', strtotime($date));
-        $weeklyHolidays = json_decode(\App\Models\Setting::getVal('weekly_holidays', '[]'), true) ?? [];
-        $isHoliday = in_array($dayOfWeek, $weeklyHolidays) || \App\Models\SpecificHoliday::where('date', $date)->exists();
+        $weeklyHolidays = array_map('intval', json_decode(\App\Models\Setting::getVal('weekly_holidays', '[]'), true) ?? []);
+        $isHoliday = in_array($dayOfWeek, $weeklyHolidays, true) || \App\Models\SpecificHoliday::whereDate('date', $date)->exists();
 
         if ($isHoliday) {
             return redirect()->back()->with('error', __('Cannot mark attendance on a holiday.'));
@@ -66,6 +87,10 @@ class AdminAttendanceController extends Controller
             return redirect()->back()->with('error', __('This employee is deactivated on this date.'));
         }
 
+        $noDeduction = in_array($validatedData['status'], ['absent', 'vacation'], true)
+            ? $request->boolean('no_deduction')
+            : false;
+
         $attendance = AttendanceRecord::updateOrCreate(
             [
                 'user_id' => $validatedData['user_id'],
@@ -73,6 +98,7 @@ class AdminAttendanceController extends Controller
             ],
             [
                 'status' => $validatedData['status'],
+                'no_deduction' => $noDeduction,
                 'notes' => $validatedData['notes'] ?? null,
                 'created_by' => auth()->id(),
             ]
@@ -91,6 +117,14 @@ class AdminAttendanceController extends Controller
             'date' => ['required', 'date'],
             'present_ids' => ['nullable', 'array'],
             'present_ids.*' => ['exists:users,id'],
+            'no_deduction_ids' => ['nullable', 'array'],
+            'no_deduction_ids.*' => ['exists:users,id'],
+            'late_ids' => ['nullable', 'array'],
+            'late_ids.*' => ['exists:users,id'],
+            'holiday_work_ids' => ['nullable', 'array'],
+            'holiday_work_ids.*' => ['exists:users,id'],
+            'overtime_hours' => ['nullable', 'array'],
+            'overtime_hours.*' => ['nullable', 'numeric', 'min:0', 'max:24'],
             'statuses' => ['nullable', 'array'],
             'notes' => ['nullable', 'array'],
         ]);
@@ -99,17 +133,54 @@ class AdminAttendanceController extends Controller
 
         // Holiday Check
         $dayOfWeek = (int) date('w', strtotime($date));
-        $weeklyHolidays = json_decode(\App\Models\Setting::getVal('weekly_holidays', '[]'), true) ?? [];
-        $isHoliday = in_array($dayOfWeek, $weeklyHolidays) || \App\Models\SpecificHoliday::where('date', $date)->exists();
-
-        if ($isHoliday) {
-            return redirect()->back()->with('error', __('Cannot mark attendance on a holiday.'));
-        }
+        $weeklyHolidays = array_map('intval', json_decode(\App\Models\Setting::getVal('weekly_holidays', '[]'), true) ?? []);
+        $isHoliday = in_array($dayOfWeek, $weeklyHolidays, true) || \App\Models\SpecificHoliday::whereDate('date', $date)->exists();
 
         $employees = User::where('role', 'employee')->activeOn($date)->get();
-        $presentIds = collect($request->input('present_ids', []))->map(fn($id) => (int)$id)->all();
-        $customStatuses = $request->input('statuses', []);
         $notes = $request->input('notes', []);
+        $overtimeInputs = $request->input('overtime_hours', []);
+
+        if ($isHoliday) {
+            if (!$request->boolean('is_holiday_work')) {
+                return redirect()->back()->with('error', __('Cannot mark attendance on a holiday.'));
+            }
+
+            $holidayWorkIds = collect($request->input('holiday_work_ids', []))->map(fn($id) => (int)$id)->all();
+            $workedCount = 0;
+
+            foreach ($employees as $emp) {
+                $empId = $emp->id;
+                $existing = AttendanceRecord::where('user_id', $empId)->whereDate('date', $date)->first();
+
+                if (in_array($empId, $holidayWorkIds, true)) {
+                    $workedCount++;
+                    $payload = [
+                        'status' => 'present',
+                        'no_deduction' => false,
+                        'is_late' => false,
+                        'overtime_hours' => max(0, round((float) ($overtimeInputs[$empId] ?? 0), 2)),
+                        'holiday_work' => true,
+                        'notes' => !empty($notes[$empId]) ? $notes[$empId] : null,
+                        'created_by' => auth()->id(),
+                    ];
+                    if ($existing) {
+                        $existing->update($payload);
+                    } else {
+                        AttendanceRecord::create(array_merge(['user_id' => $empId, 'date' => $date], $payload));
+                    }
+                } elseif ($existing && $existing->holiday_work) {
+                    $existing->delete();
+                }
+            }
+
+            return redirect()->route('admin.attendance.index', ['date' => $date])
+                ->with('success', __('Holiday work saved successfully (:count employees marked at 2x daily rate).', ['count' => $workedCount]));
+        }
+
+        $presentIds = collect($request->input('present_ids', []))->map(fn($id) => (int)$id)->all();
+        $noDeductionIds = collect($request->input('no_deduction_ids', []))->map(fn($id) => (int)$id)->all();
+        $lateIds = collect($request->input('late_ids', []))->map(fn($id) => (int)$id)->all();
+        $customStatuses = $request->input('statuses', []);
 
         $presentCount = 0;
         $absentCount = 0;
@@ -118,10 +189,15 @@ class AdminAttendanceController extends Controller
             $empId = $emp->id;
             $note = !empty($notes[$empId]) ? $notes[$empId] : null;
 
-            // If an explicit override (vacation or excused) is selected:
-            if (!empty($customStatuses[$empId]) && in_array($customStatuses[$empId], ['vacation', 'excused'])) {
+            // Prefer explicit status selection (present / absent / vacation / excused), fallback to checkbox
+            if (!empty($customStatuses[$empId]) && in_array($customStatuses[$empId], ['present', 'absent', 'vacation', 'excused'], true)) {
                 $status = $customStatuses[$empId];
-            } elseif (in_array($empId, $presentIds)) {
+                if ($status === 'present') {
+                    $presentCount++;
+                } elseif ($status === 'absent') {
+                    $absentCount++;
+                }
+            } elseif (in_array($empId, $presentIds, true)) {
                 $status = 'present';
                 $presentCount++;
             } else {
@@ -129,17 +205,25 @@ class AdminAttendanceController extends Controller
                 $absentCount++;
             }
 
-            AttendanceRecord::updateOrCreate(
-                [
-                    'user_id' => $empId,
-                    'date' => $date,
-                ],
-                [
-                    'status' => $status,
-                    'notes' => $note,
-                    'created_by' => auth()->id(),
-                ]
-            );
+            $noDeduction = in_array($status, ['absent', 'vacation'], true) && in_array($empId, $noDeductionIds, true);
+            $isLate = ($status === 'present') && in_array($empId, $lateIds, true);
+            $overtime = ($status === 'present') ? max(0, round((float) ($overtimeInputs[$empId] ?? 0), 2)) : 0;
+
+            $existing = AttendanceRecord::where('user_id', $empId)->whereDate('date', $date)->first();
+            $payload = [
+                'status' => $status,
+                'no_deduction' => $noDeduction,
+                'is_late' => $isLate,
+                'overtime_hours' => $overtime,
+                'holiday_work' => false,
+                'notes' => $note,
+                'created_by' => auth()->id(),
+            ];
+            if ($existing) {
+                $existing->update($payload);
+            } else {
+                AttendanceRecord::create(array_merge(['user_id' => $empId, 'date' => $date], $payload));
+            }
         }
 
         return redirect()->route('admin.attendance.index', ['date' => $date])
@@ -162,8 +246,8 @@ class AdminAttendanceController extends Controller
 
         // Holiday Check
         $dayOfWeek = (int) date('w', strtotime($date));
-        $weeklyHolidays = json_decode(\App\Models\Setting::getVal('weekly_holidays', '[]'), true) ?? [];
-        $isHoliday = in_array($dayOfWeek, $weeklyHolidays) || \App\Models\SpecificHoliday::where('date', $date)->exists();
+        $weeklyHolidays = array_map('intval', json_decode(\App\Models\Setting::getVal('weekly_holidays', '[]'), true) ?? []);
+        $isHoliday = in_array($dayOfWeek, $weeklyHolidays, true) || \App\Models\SpecificHoliday::whereDate('date', $date)->exists();
 
         if ($isHoliday) {
             return redirect()->back()->with('error', __('Cannot mark attendance on a holiday.'));
@@ -205,16 +289,19 @@ class AdminAttendanceController extends Controller
      */
     public function months(Request $request)
     {
-        $month = $request->input('month', date('m'));
-        $year = $request->input('year', date('Y'));
+        $month = sprintf('%02d', (int) $request->input('month', date('m')));
+        $year = (int) $request->input('year', date('Y'));
 
-        $employees = User::where('role', 'employee')->activeInMonth($month, $year)->get();
+        $employees = User::where('role', 'employee')
+            ->activeInMonth($month, $year)
+            ->orderBy('name', 'asc')
+            ->get();
 
         // Map summaries for each employee
         $service = app(\App\Services\AttendanceService::class);
         $summaries = [];
         foreach ($employees as $emp) {
-            $summaries[$emp->id] = $service->summary($emp, (int) $month, (int) $year);
+            $summaries[$emp->id] = $service->summary($emp, (int) $month, $year);
         }
 
         return view('admin.attendance.months', compact('employees', 'summaries', 'month', 'year'));
@@ -225,9 +312,11 @@ class AdminAttendanceController extends Controller
      */
     public function details(User $employee, $month, $year)
     {
+        $month = sprintf('%02d', (int) $month);
+        $year = (int) $year;
+
         $weeks = $this->getWeeklyAttendance($employee->id, $month, $year);
-        
-        $summary = app(\App\Services\AttendanceService::class)->summary($employee, (int) $month, (int) $year);
+        $summary = app(\App\Services\AttendanceService::class)->summary($employee, (int) $month, $year);
 
         return view('admin.attendance.details', compact('employee', 'weeks', 'summary', 'month', 'year'));
     }
@@ -247,14 +336,14 @@ class AdminAttendanceController extends Controller
             ->keyBy(fn($r) => $r->date->format('Y-m-d'));
 
         $weeklyHolidaysJson = \App\Models\Setting::getVal('weekly_holidays', '[]');
-        $weeklyHolidays = json_decode($weeklyHolidaysJson, true) ?? [];
+        $weeklyHolidays = array_map('intval', json_decode($weeklyHolidaysJson, true) ?? []);
         $specificHolidays = \App\Models\SpecificHoliday::whereYear('date', $year)
             ->whereMonth('date', $month)
             ->pluck('date')
             ->map(fn($d) => $d->format('Y-m-d'))
             ->toArray();
 
-        $firstDay = strtotime("$year-$month-01");
+        $firstDay = strtotime(sprintf('%04d-%02d-01', (int) $year, (int) $month));
         $lastDay = strtotime("last day of this month", $firstDay);
 
         $dayOfWeek = date('w', $firstDay); // Sunday = 0, Saturday = 6
@@ -276,17 +365,21 @@ class AdminAttendanceController extends Controller
 
             foreach ($dayOrder as $wIndex) {
                 $dateStr = date('Y-m-d', $current);
-                $currentMonth = date('m', $current);
+                $currentMonth = (int) date('m', $current);
 
-                if ($currentMonth == $month) {
+                if ($currentMonth === (int) $month) {
                     $record = $records->get($dateStr);
-                    $isHoliday = in_array($wIndex, $weeklyHolidays) || in_array($dateStr, $specificHolidays);
+                    $isHoliday = in_array($wIndex, $weeklyHolidays, true) || in_array($dateStr, $specificHolidays, true);
                     $week['days'][$wIndex] = [
                         'date' => $dateStr,
                         'day_num' => date('d', $current),
                         'status' => $record ? $record->status : ($service->isImpliedPresent($user, $dateStr, $serviceHolidays) ? 'present' : 'none'),
                         'notes' => $record ? $record->notes : '',
-                        'is_holiday' => $isHoliday
+                        'is_holiday' => $isHoliday,
+                        'no_deduction' => $record ? (bool) $record->no_deduction : false,
+                        'is_late' => $record ? (bool) $record->is_late : false,
+                        'overtime_hours' => $record ? (float) $record->overtime_hours : 0.0,
+                        'holiday_work' => $record ? (bool) $record->holiday_work : false,
                     ];
                 } else {
                     $week['days'][$wIndex] = null;

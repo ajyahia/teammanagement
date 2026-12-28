@@ -18,7 +18,7 @@ class AttendanceService
     public function holidays(int $month, int $year): array
     {
         return [
-            'weekly' => json_decode(Setting::getVal('weekly_holidays', '[]'), true) ?? [],
+            'weekly' => array_map('intval', json_decode(Setting::getVal('weekly_holidays', '[]'), true) ?? []),
             'specific' => SpecificHoliday::whereYear('date', $year)->whereMonth('date', $month)
                 ->pluck('date')->map(fn($d) => $d->format('Y-m-d'))->toArray(),
         ];
@@ -45,18 +45,41 @@ class AttendanceService
         return true;
     }
 
-    /** @return array{present: int, absent: int, vacation: int, excused: int} */
+    /**
+     * Monthly attendance summary including 2027 policy metrics (lateness, deductible days,
+     * holiday work, overtime credit hours, and 5% commitment bonus eligibility).
+     */
     public function summary(User $user, int $month, int $year): array
     {
         $records = AttendanceRecord::where('user_id', $user->id)
             ->whereMonth('date', $month)->whereYear('date', $year)->get()
             ->keyBy(fn($r) => $r->date->format('Y-m-d'));
 
+        $absentRecords = $records->where('status', 'absent');
+        $vacationRecords = $records->where('status', 'vacation');
+
+        $deductibleAbsent = $absentRecords->filter(fn($r) => !$r->no_deduction)->count();
+        $deductibleVacation = $vacationRecords->filter(fn($r) => !$r->no_deduction)->count();
+        $noDeductionDays = $absentRecords->filter(fn($r) => (bool) $r->no_deduction)->count()
+            + $vacationRecords->filter(fn($r) => (bool) $r->no_deduction)->count();
+        $lateDays = $records->filter(fn($r) => (bool) $r->is_late)->count();
+        $holidayWorkDays = $records->filter(fn($r) => (bool) $r->holiday_work)->count();
+        $overtimeHours = round((float) $records->sum('overtime_hours'), 2);
+
         $summary = [
             'present' => $records->where('status', 'present')->count(),
-            'absent' => $records->where('status', 'absent')->count(),
-            'vacation' => $records->where('status', 'vacation')->count(),
+            'absent' => $absentRecords->count(),
+            'vacation' => $vacationRecords->count(),
             'excused' => $records->where('status', 'excused')->count(),
+            'late' => $lateDays,
+            'holiday_work' => $holidayWorkDays,
+            'overtime_hours' => $overtimeHours,
+            'overtime_credit_hours' => round($overtimeHours * 2, 2),
+            'deductible_absent' => $deductibleAbsent,
+            'deductible_vacation' => $deductibleVacation,
+            'deductible_days' => $deductibleAbsent + ($deductibleVacation * 0.5),
+            'no_deduction_days' => $noDeductionDays,
+            'commitment_eligible' => ($deductibleAbsent === 0 && $lateDays === 0),
         ];
 
         $holidays = $this->holidays($month, $year);
@@ -77,8 +100,8 @@ class AttendanceService
         $today = today()->toDateString();
         $holidays = $this->holidays((int) date('m'), (int) date('Y'));
 
-        $recorded = AttendanceRecord::where('date', $today)->get();
-        $isHoliday = in_array((int) date('w'), $holidays['weekly']) || in_array($today, $holidays['specific']);
+        $recorded = AttendanceRecord::whereDate('date', $today)->get();
+        $isHoliday = in_array((int) date('w'), $holidays['weekly'], true) || in_array($today, $holidays['specific'], true);
         if ($isHoliday) {
             return $recorded->where('status', 'present')->count();
         }

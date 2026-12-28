@@ -29,8 +29,32 @@
         min-height: 0;
     }
     .chat-sidebar-header {
-        padding: 16px;
+        padding: 14px 16px;
         border-bottom: 1px solid var(--border-color, #2b2b40);
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+    }
+    .chat-channel-banner {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        font-size: 0.8rem;
+        font-weight: 700;
+        color: #a78bfa;
+    }
+    .role-pill-partner {
+        display: inline-flex;
+        align-items: center;
+        gap: 3px;
+        padding: 1px 7px;
+        border-radius: 999px;
+        font-size: 0.68rem;
+        font-weight: 700;
+        background: rgba(139, 92, 246, 0.16);
+        color: #a78bfa;
+        border: 1px solid rgba(139, 92, 246, 0.35);
+        flex-shrink: 0;
     }
     .chat-search-wrap {
         position: relative;
@@ -82,15 +106,15 @@
         background: var(--bg-hover, rgba(255,255,255,0.04));
     }
     .chat-list-item.active {
-        background: rgba(0, 158, 253, 0.12);
-        border-color: rgba(0, 158, 253, 0.3);
+        background: rgba(139, 92, 246, 0.13);
+        border-color: rgba(139, 92, 246, 0.36);
     }
     .chat-avatar {
         width: 42px;
         height: 42px;
         border-radius: 50%;
-        background: rgba(0, 158, 253, 0.15);
-        color: var(--color-primary, #009efd);
+        background: rgba(139, 92, 246, 0.16);
+        color: #a78bfa;
         display: flex;
         align-items: center;
         justify-content: center;
@@ -334,6 +358,12 @@
         {{-- Conversations Sidebar --}}
         <aside class="chat-sidebar">
             <div class="chat-sidebar-header">
+                <div class="chat-channel-banner">
+                    <span><i class="ri-team-line"></i> {{ __('Partner Messages') }}</span>
+                    <a href="{{ route('admin.projects.messages.index') }}" style="font-size: 0.74rem; color: #10b981; text-decoration: none;">
+                        <i class="ri-user-star-line"></i> {{ __('Client Messages') }}
+                    </a>
+                </div>
                 <div class="chat-search-wrap">
                     <i class="ri-search-line"></i>
                     <input type="text" id="chatSearchInput" class="chat-search-input" placeholder="{{ __('Search conversations...') }}">
@@ -356,7 +386,10 @@
                         </div>
                         <div class="chat-item-body">
                             <div class="chat-item-top">
-                                <span class="chat-item-name">{{ $partnerName }}</span>
+                                <div style="display: flex; align-items: center; gap: 6px; min-width: 0;">
+                                    <span class="chat-item-name">{{ $partnerName }}</span>
+                                    <span class="role-pill-partner">{{ __('Partner') }}</span>
+                                </div>
                                 @if($last)
                                     <span class="chat-item-time">
                                         {{ $last->created_at->isToday() ? $last->created_at->format('H:i') : $last->created_at->format('m/d') }}
@@ -400,7 +433,12 @@
                             {{ mb_strtoupper(mb_substr($activePartnerName, 0, 1)) }}
                         </div>
                         <div style="min-width: 0;">
-                            <h4 class="chat-header-title">{{ $activePartnerName }}</h4>
+                            <h4 class="chat-header-title" style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                                <span>{{ $activePartnerName }}</span>
+                                <span class="role-pill-partner" style="font-size: 0.74rem; padding: 2px 9px;">
+                                    <i class="ri-team-line"></i> {{ __('Partner') }}
+                                </span>
+                            </h4>
                             <div class="chat-header-sub">{{ $activeProject->name }}</div>
                         </div>
                     </div>
@@ -433,7 +471,7 @@
                         <div class="chat-row {{ $mine ? 'mine' : 'theirs' }}">
                             <div class="chat-bubble">{{ $m->body }}</div>
                             <div class="chat-meta">
-                                <span>{{ $mine ? __('Four Team') : $activePartnerName }}</span>
+                                <span>{{ $mine ? __('Four Team') : $activePartnerName . ' (' . __('Partner') . ')' }}</span>
                                 <span>·</span>
                                 <span>{{ $m->created_at->format('H:i') }}</span>
                                 @if($mine)

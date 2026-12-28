@@ -10,6 +10,10 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
     'user_id',
     'date',
     'status',
+    'no_deduction',
+    'is_late',
+    'overtime_hours',
+    'holiday_work',
     'notes',
     'created_by'
 ])]
@@ -31,6 +35,10 @@ class AttendanceRecord extends Model
     {
         return [
             'date' => 'date',
+            'no_deduction' => 'boolean',
+            'is_late' => 'boolean',
+            'overtime_hours' => 'decimal:2',
+            'holiday_work' => 'boolean',
         ];
     }
 

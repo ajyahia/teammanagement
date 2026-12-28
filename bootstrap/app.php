@@ -16,8 +16,24 @@ return Application::configure(basePath: dirname(__DIR__))
             \App\Http\Middleware\SetLocaleMiddleware::class,
         ]);
 
-        $middleware->redirectGuestsTo(fn (Request $request) => $request->is('partner/*') ? '/partner/login' : route('login'));
-        $middleware->redirectUsersTo(fn (Request $request) => $request->is('partner/*') ? '/partner/projects' : '/');
+        $middleware->redirectGuestsTo(function (Request $request) {
+            if ($request->is('partner/*')) {
+                return '/partner/login';
+            }
+            if ($request->is('client/*')) {
+                return '/client/login';
+            }
+            return route('login');
+        });
+        $middleware->redirectUsersTo(function (Request $request) {
+            if ($request->is('partner/*')) {
+                return '/partner/projects';
+            }
+            if ($request->is('client/*')) {
+                return '/client/dashboard';
+            }
+            return '/';
+        });
 
         $middleware->alias([
             'admin' => \App\Http\Middleware\AdminMiddleware::class,

@@ -41,6 +41,11 @@ Route::middleware('guest')->group(function () {
 });
 
 // Client Portal Guest Routes
+Route::get('/client', function () {
+    return auth('client')->check()
+        ? redirect()->route('client.dashboard')
+        : redirect()->route('client.login');
+});
 Route::middleware('guest:client')->prefix('client')->name('client.')->group(function () {
     Route::get('/login', [ClientAuthController::class, 'showLoginForm'])->name('login');
     Route::post('/login', [ClientAuthController::class, 'login']);
@@ -187,6 +192,7 @@ Route::middleware('auth')->group(function () {
         Route::post('/partner-sales/{sale}/payments', [$pp, 'storeSalePayment'])->name('partner-projects.sales.payments.store');
         Route::delete('/partner-sale-payments/{payment}', [$pp, 'destroySalePayment'])->name('partner-projects.sales.payments.destroy');
         $pm = \App\Http\Controllers\Admin\ProjectMessageController::class;
+        Route::get('/messages', [\App\Http\Controllers\Admin\AdminMessageController::class, 'index'])->name('messages.index');
         Route::get('/client-messages', [$pm, 'index'])->name('projects.messages.index');
         Route::get('/projects/{project}/messages', [$pm, 'show'])->name('projects.messages.show');
         Route::post('/projects/{project}/messages', [$pm, 'store'])->name('projects.messages.store');

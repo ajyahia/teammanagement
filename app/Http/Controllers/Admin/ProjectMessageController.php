@@ -8,23 +8,18 @@ use Illuminate\Http\Request;
 
 class ProjectMessageController extends Controller
 {
-    /** Every client conversation, latest activity first. */
-    public function index()
+    public function index(Request $request)
     {
-        $projects = Project::with(['client', 'service', 'messages'])->has('messages')->get()
-            ->sortByDesc(fn($p) => $p->messages->last()->created_at)->values();
-
-        return view('admin.projects.messages_index', compact('projects'));
+        return app(AdminMessageController::class)->renderInbox(
+            'client',
+            (int) $request->query('project'),
+            'client'
+        );
     }
 
     public function show(Project $project)
     {
-        $project->load('client', 'service', 'messages');
-
-        // Opening the conversation marks the client's messages as read
-        $project->messages()->where('sender', 'client')->whereNull('read_at')->update(['read_at' => now()]);
-
-        return view('admin.projects.messages', compact('project'));
+        return app(AdminMessageController::class)->renderInbox('client', $project->id, 'all');
     }
 
     public function store(Request $request, Project $project)
@@ -32,6 +27,7 @@ class ProjectMessageController extends Controller
         $data = $request->validate(['body' => 'required|string|max:5000']);
         $project->messages()->create(['sender' => 'admin', 'body' => $data['body']]);
 
-        return back()->with('success', __('Message sent.'));
+        return redirect()->route('admin.messages.index', ['type' => 'client', 'id' => $project->id])
+            ->with('success', __('Message sent.'));
     }
 }

@@ -44,18 +44,15 @@
         <span>{{ __('Partners') }}</span>
     </a>
 </li>
-<li class="sidebar-item {{ request()->routeIs('admin.projects.messages.*') ? 'active' : '' }}">
-    <a href="{{ route('admin.projects.messages.index') }}">
-        <i class="ri-message-3-line"></i>
-        <span>{{ __('Client Messages') }}</span>
-        @include('layouts._badge', ['n' => \App\Models\ProjectMessage::where('sender', 'client')->whereNull('read_at')->count()])
-    </a>
-</li>
-<li class="sidebar-item {{ request()->is('admin/partner-messages*') || request()->routeIs('admin.partner-projects.messages.show') ? 'active' : '' }}">
-    <a href="{{ route('admin.partner-messages.index') }}">
+@php
+    $totalUnreadMessages = \App\Models\ProjectMessage::where('sender', 'client')->whereNull('read_at')->count()
+        + \App\Models\PartnerMessage::where('sender', 'partner')->whereNull('read_at')->count();
+@endphp
+<li class="sidebar-item {{ request()->routeIs('admin.messages.*', 'admin.projects.messages.*', 'admin.partner-messages.*', 'admin.partner-projects.messages.show') ? 'active' : '' }}">
+    <a href="{{ route('admin.messages.index') }}">
         <i class="ri-chat-3-line"></i>
-        <span>{{ __('Partner Messages') }}</span>
-        @include('layouts._badge', ['n' => \App\Models\PartnerMessage::where('sender', 'partner')->whereNull('read_at')->count()])
+        <span>{{ __('Messages') }}</span>
+        @include('layouts._badge', ['n' => $totalUnreadMessages])
     </a>
 </li>
 <li class="sidebar-item {{ request()->is('admin/services*') ? 'active' : '' }}">

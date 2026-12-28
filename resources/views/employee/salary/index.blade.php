@@ -122,23 +122,75 @@
                 </div>
 
                 <div style="display: flex; justify-content: space-between; border-bottom: 1px dashed var(--border-color); padding-bottom: 8px;">
-                    <span style="color: var(--text-secondary);">{{ __('Absence Deduction') }}:</span>
+                    <span style="color: var(--text-secondary);">{{ __('Vacation (Days)') }}:</span>
+                    <strong style="color: {{ ($activeReport['vacation_days'] ?? 0) > 0 ? 'var(--orange)' : 'var(--text-primary)' }}">
+                        {{ $activeReport['vacation_days'] ?? 0 }} {{ __('Days') }}
+                    </strong>
+                </div>
+
+                <div style="display: flex; justify-content: space-between; border-bottom: 1px dashed var(--border-color); padding-bottom: 8px;">
+                    <span style="color: var(--text-secondary);">
+                        {{ __('Attendance Deduction') }}
+                        @if(($activeReport['deductible_days'] ?? 0) > 0)
+                            <small style="opacity: 0.8;">({{ $activeReport['deductible_days'] }} / {{ $activeReport['expected_working_days'] }} {{ __('Days') }})</small>
+                        @endif:
+                    </span>
                     <strong style="color: var(--red);">
                         {{ $activeReport['absent_deduction'] > 0 ? '-' : '' }}{{ number_format($activeReport['absent_deduction'], 2) }}
                     </strong>
                 </div>
 
                 <div style="display: flex; justify-content: space-between; border-bottom: 1px dashed var(--border-color); padding-bottom: 8px;">
-                    <span style="color: var(--text-secondary);">{{ __('Total Bonuses') }}:</span>
+                    <span style="color: var(--text-secondary);">{{ __('Late Days') }}:</span>
+                    <strong style="color: {{ ($activeReport['late_days'] ?? 0) > 0 ? 'var(--orange)' : 'var(--text-primary)' }}">
+                        {{ $activeReport['late_days'] ?? 0 }} {{ __('Days') }}
+                    </strong>
+                </div>
+
+                @if(($activeReport['overtime_hours'] ?? 0) > 0)
+                    <div style="display: flex; justify-content: space-between; border-bottom: 1px dashed var(--border-color); padding-bottom: 8px;">
+                        <span style="color: var(--color-primary-light);">{{ __('Overtime Compensatory Credit') }}:</span>
+                        <strong style="color: var(--color-primary-light);">
+                            {{ $activeReport['overtime_credit_hours'] }} {{ __('Hrs') }}
+                            <small style="opacity: 0.8;">({{ $activeReport['overtime_hours'] }} × 2)</small>
+                        </strong>
+                    </div>
+                @endif
+
+                <div style="display: flex; justify-content: space-between; border-bottom: 1px dashed var(--border-color); padding-bottom: 8px;">
+                    <span style="color: var(--text-secondary);">{{ __('Commitment Bonus (5%)') }}:</span>
+                    <strong style="color: {{ ($activeReport['commitment_bonus'] ?? 0) > 0 ? 'var(--green)' : 'var(--text-secondary)' }};">
+                        {{ ($activeReport['commitment_bonus'] ?? 0) > 0 ? '+' : '' }}{{ number_format($activeReport['commitment_bonus'] ?? 0, 2) }}
+                    </strong>
+                </div>
+
+                @if(($activeReport['holiday_work_days'] ?? 0) > 0)
+                    <div style="display: flex; justify-content: space-between; border-bottom: 1px dashed var(--border-color); padding-bottom: 8px;">
+                        <span style="color: var(--text-secondary);">{{ __('Holiday Work (2x)') }} ({{ $activeReport['holiday_work_days'] }} {{ __('Days') }}):</span>
+                        <strong style="color: var(--green);">
+                            +{{ number_format($activeReport['holiday_work_bonus'] ?? 0, 2) }}
+                        </strong>
+                    </div>
+                @endif
+
+                <div style="display: flex; justify-content: space-between; border-bottom: 1px dashed var(--border-color); padding-bottom: 8px;">
+                    <span style="color: var(--text-secondary);">{{ __('Manual Bonuses') }}:</span>
                     <strong style="color: var(--green);">
                         {{ $activeReport['manual_bonus'] > 0 ? '+' : '' }}{{ number_format($activeReport['manual_bonus'], 2) }}
                     </strong>
                 </div>
 
                 <div style="display: flex; justify-content: space-between; border-bottom: 1px dashed var(--border-color); padding-bottom: 8px;">
-                    <span style="color: var(--text-secondary);">{{ __('Total Deductions') }}:</span>
+                    <span style="color: var(--text-secondary);">{{ __('Manual Deductions') }}:</span>
                     <strong style="color: var(--red);">
-                        {{ $activeReport['manual_deduction'] > 0 ? '-' : '' }}{{ number_format($activeReport['manual_deduction'], 2) }}
+                        {{ ($activeReport['manual_deduction_only'] ?? 0) > 0 ? '-' : '' }}{{ number_format($activeReport['manual_deduction_only'] ?? 0, 2) }}
+                    </strong>
+                </div>
+
+                <div style="display: flex; justify-content: space-between; border-bottom: 1px dashed var(--border-color); padding-bottom: 8px;">
+                    <span style="color: var(--orange);">{{ __('Advances') }}:</span>
+                    <strong style="color: var(--orange);">
+                        {{ ($activeReport['advances'] ?? 0) > 0 ? '-' : '' }}{{ number_format($activeReport['advances'] ?? 0, 2) }}
                     </strong>
                 </div>
                 

@@ -7,12 +7,133 @@
     @include('layouts.sidebar_admin')
 @endsection
 
+@section('styles')
+<style>
+    .sal-kpi-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+        gap: 16px;
+        margin-bottom: 24px;
+    }
+    .sal-kpi-card {
+        background: var(--bg-card);
+        border: 1px solid var(--border-color);
+        border-radius: var(--radius-md);
+        padding: 18px 20px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+    }
+    .sal-kpi-icon {
+        width: 44px;
+        height: 44px;
+        border-radius: 12px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1.3rem;
+        flex-shrink: 0;
+    }
+    .sal-list {
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
+    }
+    .sal-card {
+        background: var(--bg-card);
+        border: 1px solid var(--border-color);
+        border-radius: var(--radius-lg);
+        padding: 18px 22px;
+        transition: border-color 0.2s, box-shadow 0.2s;
+    }
+    .sal-card:hover {
+        border-color: rgba(50, 138, 241, 0.3);
+        box-shadow: 0 6px 24px rgba(0, 0, 0, 0.2);
+    }
+    .sal-card-top {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 14px;
+        padding-bottom: 14px;
+        margin-bottom: 14px;
+        border-bottom: 1px solid var(--border-color);
+    }
+    .sal-emp-info {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        min-width: 0;
+    }
+    .sal-card-actions {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
+    }
+    .sal-metrics-grid {
+        display: grid;
+        grid-template-columns: repeat(5, minmax(0, 1fr));
+        gap: 12px;
+    }
+    .sal-metric-box {
+        background: var(--bg-hover, rgba(255, 255, 255, 0.03));
+        border: 1px solid var(--border-color);
+        border-radius: var(--radius-md);
+        padding: 12px 14px;
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+    }
+    .sal-metric-box.is-advance {
+        background: rgba(245, 158, 11, 0.08);
+        border-color: rgba(245, 158, 11, 0.35);
+    }
+    .sal-metric-box.is-net {
+        background: rgba(0, 158, 253, 0.08);
+        border-color: rgba(0, 158, 253, 0.3);
+    }
+    .sal-metric-label {
+        font-size: 0.78rem;
+        color: var(--text-secondary);
+        display: flex;
+        align-items: center;
+        gap: 5px;
+    }
+    .sal-metric-value {
+        font-family: var(--font-title);
+        font-size: 1.15rem;
+        font-weight: 700;
+        color: var(--text-primary);
+    }
+    .sal-metric-sub {
+        font-size: 0.72rem;
+        color: var(--text-secondary);
+    }
+    @media (max-width: 992px) {
+        .sal-metrics-grid {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+        .sal-metric-box.is-net {
+            grid-column: 1 / -1;
+        }
+    }
+    @media (max-width: 520px) {
+        .sal-metrics-grid {
+            grid-template-columns: 1fr;
+        }
+    }
+</style>
+@endsection
+
 @section('content')
     <div class="card" style="margin-bottom: 24px;">
         <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 15px;">
             <div>
                 <h3 style="margin: 0; font-family: var(--font-title); font-weight: 700;">{{ __('Monthly Salaries Calculation') }}</h3>
-                <p style="color: var(--text-secondary); font-size: 0.85rem; margin-top: 4px;">
+                <p style="color: var(--text-secondary); font-size: 0.85rem; margin-top: 4px; margin-bottom: 0;">
                     {{ __('Expected Working Days for this month') }}: <strong>{{ $expectedWorkingDays }} {{ __('Days') }}</strong> &bull; 
                     <strong>{{ __(date('F', mktime(0, 0, 0, $month, 10))) }} {{ $year }}</strong>
                 </p>
@@ -60,112 +181,182 @@
     </div>
 
     @php
-        $totalPaid = collect($reports)->where('is_paid', true)->sum('net_salary');
-        $totalUnpaid = collect($reports)->where('is_paid', false)->sum('net_salary');
+        $reportsCol = collect($reports);
+        $totalPaid = $reportsCol->where('is_paid', true)->sum('net_salary');
+        $totalUnpaid = $reportsCol->where('is_paid', false)->sum('net_salary');
+        $totalAdvances = $reportsCol->sum('advances');
     @endphp
 
-    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 20px; margin-bottom: 24px;">
-        <div class="card" style="padding: 20px; border-left: 4px solid var(--color-primary);">
-            <p style="color: var(--text-secondary); margin: 0 0 5px; font-size: 0.9rem;">{{ __('Total Salaries') }}</p>
-            <h3 style="margin: 0; color: var(--text-primary); font-family: var(--font-title);">{{ number_format($totalPaid + $totalUnpaid, 0) }}</h3>
+    <!-- Summary KPI Cards -->
+    <div class="sal-kpi-grid">
+        <div class="sal-kpi-card" style="border-top: 3px solid var(--color-primary);">
+            <div>
+                <p style="color: var(--text-secondary); margin: 0 0 4px; font-size: 0.85rem;">{{ __('Total Salaries') }}</p>
+                <h3 style="margin: 0; color: var(--text-primary); font-family: var(--font-title); font-size: 1.45rem;">{{ number_format($totalPaid + $totalUnpaid, 2) }}</h3>
+            </div>
+            <div class="sal-kpi-icon" style="background: rgba(0, 158, 253, 0.12); color: var(--color-primary);">
+                <i class="ri-wallet-3-line"></i>
+            </div>
         </div>
-        <div class="card" style="padding: 20px; border-left: 4px solid var(--green);">
-            <p style="color: var(--text-secondary); margin: 0 0 5px; font-size: 0.9rem;">{{ __('Total Paid') }}</p>
-            <h3 style="margin: 0; color: var(--green); font-family: var(--font-title);">{{ number_format($totalPaid, 0) }}</h3>
+
+        <div class="sal-kpi-card" style="border-top: 3px solid var(--orange);">
+            <div>
+                <p style="color: var(--text-secondary); margin: 0 0 4px; font-size: 0.85rem;">{{ __('Total Advances') }}</p>
+                <h3 style="margin: 0; color: var(--orange); font-family: var(--font-title); font-size: 1.45rem;">{{ number_format($totalAdvances, 2) }}</h3>
+            </div>
+            <div class="sal-kpi-icon" style="background: rgba(245, 158, 11, 0.14); color: var(--orange);">
+                <i class="ri-hand-coin-line"></i>
+            </div>
         </div>
-        <div class="card" style="padding: 20px; border-left: 4px solid var(--red);">
-            <p style="color: var(--text-secondary); margin: 0 0 5px; font-size: 0.9rem;">{{ __('Total Unpaid (Due)') }}</p>
-            <h3 style="margin: 0; color: var(--red); font-family: var(--font-title);">{{ number_format($totalUnpaid, 0) }}</h3>
+
+        <div class="sal-kpi-card" style="border-top: 3px solid var(--green);">
+            <div>
+                <p style="color: var(--text-secondary); margin: 0 0 4px; font-size: 0.85rem;">{{ __('Total Paid') }}</p>
+                <h3 style="margin: 0; color: var(--green); font-family: var(--font-title); font-size: 1.45rem;">{{ number_format($totalPaid, 2) }}</h3>
+            </div>
+            <div class="sal-kpi-icon" style="background: rgba(34, 197, 94, 0.12); color: var(--green);">
+                <i class="ri-checkbox-circle-line"></i>
+            </div>
+        </div>
+
+        <div class="sal-kpi-card" style="border-top: 3px solid var(--red);">
+            <div>
+                <p style="color: var(--text-secondary); margin: 0 0 4px; font-size: 0.85rem;">{{ __('Total Unpaid (Due)') }}</p>
+                <h3 style="margin: 0; color: var(--red); font-family: var(--font-title); font-size: 1.45rem;">{{ number_format($totalUnpaid, 2) }}</h3>
+            </div>
+            <div class="sal-kpi-icon" style="background: rgba(239, 68, 68, 0.12); color: var(--red);">
+                <i class="ri-time-line"></i>
+            </div>
         </div>
     </div>
 
-    <div class="table-responsive">
-        <div class="salary-cards-list">
+    <!-- Employee Salary Cards -->
+    <div class="sal-list">
         @forelse($reports as $r)
             @php
                 $emp = $r['employee'];
+                $advances = (float) ($r['advances'] ?? 0);
+                $deductionsWithoutAdvances = (float) ($r['deductions_without_advances'] ?? 0);
+                $absentDeduction = (float) ($r['absent_deduction'] ?? 0);
+                $deductibleDays = (float) ($r['deductible_days'] ?? 0);
+                $commitmentBonus = (float) ($r['commitment_bonus'] ?? 0);
+                $holidayWorkBonus = (float) ($r['holiday_work_bonus'] ?? 0);
+                $holidayWorkDays = (int) ($r['holiday_work_days'] ?? 0);
+                $overtimeCredit = (float) ($r['overtime_credit_hours'] ?? 0);
             @endphp
-            <div class="salary-row-card">
-                <!-- Employee details block -->
-                <div class="salary-emp-block">
-                    <div class="user-avatar" style="width: 44px; height: 44px; font-size: 1.1rem;">
-                        {{ strtoupper(substr($emp->name, 0, 1)) }}
+            <div class="sal-card">
+                <div class="sal-card-top">
+                    <div class="sal-emp-info">
+                        <div class="user-avatar" style="width: 44px; height: 44px; font-size: 1.1rem; flex-shrink: 0;">
+                            {{ mb_strtoupper(mb_substr($emp->name, 0, 1)) }}
+                        </div>
+                        <div style="min-width: 0;">
+                            <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                                <h4 style="margin: 0; font-family: var(--font-title); font-weight: 700; font-size: 1.05rem;">{{ $emp->name }}</h4>
+                                @if($advances > 0)
+                                    <span class="badge" style="background: rgba(245, 158, 11, 0.16); color: var(--orange); border: 1px solid rgba(245, 158, 11, 0.35); font-size: 0.76rem; font-weight: 700;">
+                                        <i class="ri-hand-coin-line"></i> {{ __('Advance') }}: -{{ number_format($advances, 2) }}
+                                    </span>
+                                @endif
+                                @if($commitmentBonus > 0)
+                                    <span class="badge" style="background: rgba(34, 197, 94, 0.14); color: var(--green); border: 1px solid rgba(34, 197, 94, 0.32); font-size: 0.76rem; font-weight: 700;">
+                                        <i class="ri-award-line"></i> {{ __('Commitment Bonus 5%') }}: +{{ number_format($commitmentBonus, 2) }}
+                                    </span>
+                                @endif
+                                @if($overtimeCredit > 0)
+                                    <span class="badge" style="background: rgba(0, 158, 253, 0.14); color: var(--color-primary-light); border: 1px solid rgba(0, 158, 253, 0.32); font-size: 0.76rem; font-weight: 700;">
+                                        <i class="ri-flashlight-line"></i> {{ __('Overtime Credit') }}: {{ $overtimeCredit }} {{ __('Hrs') }}
+                                    </span>
+                                @endif
+                            </div>
+                            <span style="font-size: 0.82rem; color: var(--text-secondary);">{{ $emp->job_title }}</span>
+                        </div>
                     </div>
-                    <div class="emp-details">
-                        <h4 class="emp-name">{{ $emp->name }}</h4>
-                        <span class="emp-title">{{ $emp->job_title }}</span>
+
+                    <div class="sal-card-actions">
+                        @if($r['is_paid'])
+                            <span class="badge" style="background: rgba(16, 185, 129, 0.12); color: #10b981; border: 1px solid rgba(16, 185, 129, 0.25); padding: 6px 12px; font-size: 0.8rem; font-weight: 700;">
+                                <i class="ri-check-line"></i> {{ __('Paid') }}
+                            </span>
+                            <form action="/admin/salaries/{{ $emp->id }}/unpay" method="POST" style="margin: 0;">
+                                @csrf
+                                @method('DELETE')
+                                <input type="hidden" name="month" value="{{ $month }}">
+                                <input type="hidden" name="year" value="{{ $year }}">
+                                <button type="submit" class="btn-salary-action" style="background: rgba(239, 68, 68, 0.1); color: #ef4444; border: 1px solid rgba(239, 68, 68, 0.25); cursor: pointer;" title="{{ __('Mark as Unpaid') }}">
+                                    <i class="ri-close-circle-line"></i>
+                                </button>
+                            </form>
+                        @else
+                            <span class="badge" style="background: rgba(239, 68, 68, 0.12); color: #ef4444; border: 1px solid rgba(239, 68, 68, 0.25); padding: 6px 12px; font-size: 0.8rem; font-weight: 700;">
+                                <i class="ri-time-line"></i> {{ __('Unpaid') }}
+                            </span>
+                            <form action="/admin/salaries/{{ $emp->id }}/pay" method="POST" style="margin: 0;">
+                                @csrf
+                                <input type="hidden" name="month" value="{{ $month }}">
+                                <input type="hidden" name="year" value="{{ $year }}">
+                                <input type="hidden" name="amount" value="{{ $r['net_salary'] }}">
+                                <button type="submit" class="btn-salary-action" style="background: rgba(16, 185, 129, 0.12); color: #10b981; border: 1px solid rgba(16, 185, 129, 0.25); cursor: pointer;" title="{{ __('Mark as Paid') }}">
+                                    <i class="ri-check-double-line"></i>
+                                </button>
+                            </form>
+                        @endif
+
+                        <a href="/admin/salaries/{{ $emp->id }}/details?month={{ $month }}&year={{ $year }}" class="btn btn-secondary" style="padding: 7px 12px; font-size: 0.82rem; display: inline-flex; align-items: center; gap: 5px; text-decoration: none;" title="{{ __('Salary Details') }}">
+                            <i class="ri-eye-line"></i>
+                            <span>{{ __('Details') }}</span>
+                        </a>
                     </div>
                 </div>
 
-                <!-- Basic Salary (المرتب قبل) -->
-                <div class="salary-expected-block">
-                    <div class="salary-expected-title">{{ __('Basic Salary') }}</div>
-                    <div class="salary-expected-value">
-                        {{ number_format($r['base_salary'], 2) }}
+                <div class="sal-metrics-grid">
+                    <!-- Basic Salary -->
+                    <div class="sal-metric-box">
+                        <span class="sal-metric-label"><i class="ri-money-dollar-circle-line"></i> {{ __('Basic Salary') }}</span>
+                        <span class="sal-metric-value">{{ number_format($r['base_salary'], 2) }}</span>
                     </div>
-                </div>
 
-                <!-- Total Deductions (إجمالي الخصومات) -->
-                <div class="salary-expected-block">
-                    <div class="salary-expected-title" style="color: var(--red);">{{ __('Total Deductions') }}</div>
-                    <div class="salary-expected-value" style="color: var(--red);">
-                        {{ $r['total_deductions'] > 0 ? '-' : '' }}{{ number_format($r['total_deductions'], 2) }}
+                    <!-- Bonuses -->
+                    <div class="sal-metric-box">
+                        <span class="sal-metric-label" style="color: var(--green);"><i class="ri-add-circle-line"></i> {{ __('Total Bonuses') }}</span>
+                        <span class="sal-metric-value" style="color: {{ $r['total_bonuses'] > 0 ? 'var(--green)' : 'var(--text-secondary)' }};">
+                            {{ $r['total_bonuses'] > 0 ? '+' : '' }}{{ number_format($r['total_bonuses'], 2) }}
+                        </span>
+                        @if($holidayWorkBonus > 0)
+                            <span class="sal-metric-sub" style="color: var(--green);">{{ __('Holiday Work') }} ({{ $holidayWorkDays }}d ×2): +{{ number_format($holidayWorkBonus, 2) }}</span>
+                        @endif
                     </div>
-                </div>
 
-                <!-- Total Bonuses (إجمالي العلاوات) -->
-                <div class="salary-expected-block">
-                    <div class="salary-expected-title" style="color: var(--green);">{{ __('Total Bonuses') }}</div>
-                    <div class="salary-expected-value" style="color: var(--green);">
-                        {{ $r['total_bonuses'] > 0 ? '+' : '' }}{{ number_format($r['total_bonuses'], 2) }}
+                    <!-- Deductions (Attendance + Manual) -->
+                    <div class="sal-metric-box">
+                        <span class="sal-metric-label" style="color: var(--red);"><i class="ri-indeterminate-circle-line"></i> {{ __('Deductions') }}</span>
+                        <span class="sal-metric-value" style="color: {{ $deductionsWithoutAdvances > 0 ? 'var(--red)' : 'var(--text-secondary)' }};">
+                            {{ $deductionsWithoutAdvances > 0 ? '-' : '' }}{{ number_format($deductionsWithoutAdvances, 2) }}
+                        </span>
+                        @if($absentDeduction > 0)
+                            <span class="sal-metric-sub">{{ __('Attendance') }}: {{ $deductibleDays }} {{ __('Days') }} (-{{ number_format($absentDeduction, 2) }})</span>
+                        @endif
                     </div>
-                </div>
 
-                <!-- Net Salary Display (الصافي / المرتب بعد) -->
-                <div class="salary-net-block">
-                    <div class="net-salary-title">{{ __('Net Salary') }}</div>
-                    <div class="net-salary-amount" style="{{ $r['net_salary'] < 0 ? 'color: var(--red);' : '' }}">
-                        {{ number_format($r['net_salary'], 2) }}
+                    <!-- Advances (السلف) -->
+                    <div class="sal-metric-box {{ $advances > 0 ? 'is-advance' : '' }}">
+                        <span class="sal-metric-label" style="color: var(--orange);"><i class="ri-hand-coin-line"></i> {{ __('Advances') }}</span>
+                        <span class="sal-metric-value" style="color: {{ $advances > 0 ? 'var(--orange)' : 'var(--text-secondary)' }};">
+                            {{ $advances > 0 ? '-' : '' }}{{ number_format($advances, 2) }}
+                        </span>
+                        @if($advances > 0)
+                            <span class="sal-metric-sub" style="color: var(--orange);">{{ __('Deducted from net salary') }}</span>
+                        @endif
                     </div>
-                </div>
 
-                <!-- Payment Status -->
-                <div class="salary-expected-block" style="display: flex; flex-direction: column; justify-content: center; align-items: center; min-width: 90px;">
-                    <div class="salary-expected-title" style="margin-bottom: 4px;">{{ __('Status') }}</div>
-                    @if($r['is_paid'])
-                        <span style="background-color: rgba(16, 185, 129, 0.1); color: rgb(16, 185, 129); border: 1px solid rgba(16, 185, 129, 0.2); padding: 4px 10px; border-radius: var(--radius-sm); font-size: 0.8rem; font-weight: 600;">{{ __('Paid') }}</span>
-                    @else
-                        <span style="background-color: rgba(239, 68, 68, 0.1); color: rgb(239, 68, 68); border: 1px solid rgba(239, 68, 68, 0.2); padding: 4px 10px; border-radius: var(--radius-sm); font-size: 0.8rem; font-weight: 600;">{{ __('Unpaid') }}</span>
-                    @endif
-                </div>
-
-                <!-- Action Button -->
-                <div style="display: flex; align-items: center; justify-content: flex-end; gap: 8px;">
-                    @if($r['is_paid'])
-                        <form action="/admin/salaries/{{ $emp->id }}/unpay" method="POST" style="display:inline;">
-                            @csrf
-                            @method('DELETE')
-                            <input type="hidden" name="month" value="{{ $month }}">
-                            <input type="hidden" name="year" value="{{ $year }}">
-                            <button type="submit" class="btn-salary-action" style="background: rgba(239, 68, 68, 0.1); color: #ef4444; border: 1px solid rgba(239, 68, 68, 0.2); cursor: pointer;" title="{{ __('Mark as Unpaid') }}">
-                                <i class="ri-close-circle-line"></i>
-                            </button>
-                        </form>
-                    @else
-                        <form action="/admin/salaries/{{ $emp->id }}/pay" method="POST" style="display:inline;">
-                            @csrf
-                            <input type="hidden" name="month" value="{{ $month }}">
-                            <input type="hidden" name="year" value="{{ $year }}">
-                            <input type="hidden" name="amount" value="{{ $r['net_salary'] }}">
-                            <button type="submit" class="btn-salary-action" style="background: rgba(16, 185, 129, 0.1); color: #10b981; border: 1px solid rgba(16, 185, 129, 0.2); cursor: pointer;" title="{{ __('Mark as Paid') }}">
-                                <i class="ri-check-double-line"></i>
-                            </button>
-                        </form>
-                    @endif
-
-                    <a href="/admin/salaries/{{ $emp->id }}/details?month={{ $month }}&year={{ $year }}" class="btn-salary-action" title="{{ __('Salary Details') }}">
-                        <i class="ri-eye-line"></i>
-                    </a>
+                    <!-- Net Salary -->
+                    <div class="sal-metric-box is-net">
+                        <span class="sal-metric-label" style="color: var(--color-primary-light);"><i class="ri-bank-card-line"></i> {{ __('Net Salary') }}</span>
+                        <span class="sal-metric-value" style="font-size: 1.25rem; color: {{ $r['net_salary'] < 0 ? 'var(--red)' : 'var(--color-primary-light)' }};">
+                            {{ number_format($r['net_salary'], 2) }}
+                        </span>
+                        <span class="sal-metric-sub">{{ __('After deductions & advances') }}</span>
+                    </div>
                 </div>
             </div>
         @empty
@@ -174,6 +365,5 @@
                 {{ __('No employees registered in the system.') }}
             </div>
         @endforelse
-        </div>
     </div>
 @endsection

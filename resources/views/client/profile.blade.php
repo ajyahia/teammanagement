@@ -15,7 +15,8 @@
                 ['name', __('Name'), 'text', true],
                 ['phone', __('Phone'), 'text', false],
                 ['company', __('Company'), 'text', false],
-                ['email', __('Email'), 'email', true],
+                ['username', __('Username'), 'text', true],
+                ['email', __('Email'), 'email', false],
             ]])
             <button type="submit" class="btn btn-primary" style="margin-top: 20px;"><i class="ri-save-line"></i> {{ __('Save') }}</button>
         </form>

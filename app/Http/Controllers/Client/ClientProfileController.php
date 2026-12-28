@@ -23,12 +23,13 @@ class ClientProfileController extends Controller
             'name' => 'required|string|max:255',
             'phone' => 'nullable|string|max:50',
             'company' => 'nullable|string|max:255',
-            'email' => ['required', 'email', 'max:255', Rule::unique('clients', 'email')->ignore($client->id)],
+            'username' => ['required', 'string', 'max:100', 'alpha_dash', Rule::unique('clients', 'username')->ignore($client->id)],
+            'email' => ['nullable', 'email', 'max:255', Rule::unique('clients', 'email')->ignore($client->id)],
             'password' => 'nullable|string|min:6|confirmed',
             'current_password' => 'required_with:password|nullable|current_password:client',
         ]);
 
-        $client->fill(collect($data)->only('name', 'phone', 'company', 'email')->all());
+        $client->fill(collect($data)->only('name', 'phone', 'company', 'username', 'email')->all());
         if (!empty($data['password'])) {
             $client->password = Hash::make($data['password']);
         }

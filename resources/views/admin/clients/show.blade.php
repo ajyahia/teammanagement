@@ -18,33 +18,44 @@
     <div style="display: grid; grid-template-columns: 1fr 3fr; gap: 20px; margin-bottom: 24px;">
         <!-- Profile Info -->
         <div class="card" style="padding: 24px; text-align: center;">
-            <div style="width: 80px; height: 80px; background: rgba(0, 158, 253, 0.1); color: var(--color-primary); border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 32px; margin: 0 auto 15px;">
-                {{ strtoupper(substr($client->name, 0, 1)) }}
+            <div style="width: 80px; height: 80px; background: rgba(0, 158, 253, 0.1); color: var(--color-primary); border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 32px; font-weight: 700; margin: 0 auto 15px;">
+                {{ mb_strtoupper(mb_substr($client->name, 0, 1)) }}
             </div>
             <h3 style="margin: 0 0 5px; font-family: var(--font-title); font-weight: 700;">{{ $client->name }}</h3>
             <p style="color: var(--text-secondary); margin: 0 0 15px; font-size: 0.9rem;">{{ $client->company ?: __('Individual') }}</p>
             
-            <div style="text-align: left; font-size: 0.9rem; margin-top: 20px;">
+            <div style="text-align: start; font-size: 0.9rem; margin-top: 20px;">
                 <div style="margin-bottom: 10px;">
-                    <i class="ri-phone-fill" style="color: var(--text-secondary); margin-right: 5px; width: 20px;"></i>
+                    <i class="ri-phone-fill" style="color: var(--text-secondary); margin-inline-end: 6px; width: 20px;"></i>
                     {{ $client->phone ?: '-' }}
                 </div>
                 <div style="margin-bottom: 10px;">
-                    <i class="ri-mail-fill" style="color: var(--text-secondary); margin-right: 5px; width: 20px;"></i>
+                    <i class="ri-mail-fill" style="color: var(--text-secondary); margin-inline-end: 6px; width: 20px;"></i>
                     {{ $client->email ?: '-' }}
                 </div>
+                @if($client->username)
+                    <div style="margin-bottom: 10px;">
+                        <i class="ri-user-3-fill" style="color: var(--color-primary-light); margin-inline-end: 6px; width: 20px;"></i>
+                        <code style="color: var(--color-primary-light);">{{ '@' . $client->username }}</code>
+                    </div>
+                @endif
             </div>
             
-            <div style="margin-top: 20px; text-align: left;">
-                <p style="font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 5px;"><strong>{{ __('Client Portal Status:') }}</strong></p>
-                @if($client->password)
-                    <span class="badge badge-present"><i class="ri-check-line"></i> {{ __('Active') }}</span>
+            <div style="margin-top: 20px; text-align: start; padding-top: 16px; border-top: 1px solid var(--border-color);">
+                <p style="font-size: 0.85rem; color: var(--text-secondary); margin: 0 0 6px;"><strong>{{ __('Client Portal Account') }}</strong></p>
+                @if($client->username && $client->password)
+                    <span class="badge badge-present"><i class="ri-shield-check-line"></i> {{ __('Active Account') }}</span>
                 @else
                     <span class="badge badge-absent"><i class="ri-close-line"></i> {{ __('Inactive (No Password)') }}</span>
                 @endif
-                <div style="margin-top: 10px;">
+                <div style="margin-top: 8px; font-size: 0.78rem; color: var(--text-secondary); word-break: break-all;">
+                    <a href="{{ url('/client/login') }}" target="_blank" style="color: var(--color-primary-light); text-decoration: none;">
+                        <i class="ri-external-link-line"></i> {{ url('/client/login') }}
+                    </a>
+                </div>
+                <div style="margin-top: 12px;">
                     <button class="btn btn-secondary" style="width: 100%; font-size: 0.85rem;" onclick="document.getElementById('passwordModal').style.display = 'flex'">
-                        <i class="ri-key-fill"></i> {{ __('Set Portal Password') }}
+                        <i class="ri-key-fill"></i> {{ __('Update Portal Account') }}
                     </button>
                 </div>
                 <div style="margin-top: 10px;">
@@ -310,22 +321,26 @@
         </div>
     </div>
 
-    <!-- Set Password Modal -->
+    <!-- Set Portal Account Modal -->
     <div id="passwordModal" class="custom-modal-overlay" style="display: none;">
-        <div class="custom-modal" style="text-align: left; max-width: 400px;">
-            <h4 class="modal-title" style="margin-bottom: 20px;">{{ __('Set Portal Password') }}</h4>
+        <div class="custom-modal" style="text-align: start; max-width: 420px;">
+            <h4 class="modal-title" style="margin-bottom: 16px;">{{ __('Update Portal Account') }}</h4>
             <form method="POST" action="{{ route('admin.clients.password', $client->id) }}">
                 @csrf
                 <p style="font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 15px;">
-                    {{ __('Set a password for the client to log into their portal.') }}
+                    {{ __('Set username and password for the client to log into their portal.') }}
                 </p>
+                <div class="form-group" style="margin-bottom: 12px;">
+                    <label class="form-label">{{ __('Username') }}</label>
+                    <input type="text" name="username" class="form-control" value="{{ $client->username }}" required autocomplete="off">
+                </div>
                 <div class="form-group">
                     <label class="form-label">{{ __('New Password') }} <span style="color: red;">*</span></label>
-                    <input type="password" name="password" class="form-control" required>
+                    <input type="password" name="password" class="form-control" minlength="6" required autocomplete="new-password">
                 </div>
                 <div style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 20px;">
                     <button type="button" class="btn btn-secondary" onclick="document.getElementById('passwordModal').style.display = 'none'">{{ __('Cancel') }}</button>
-                    <button type="submit" class="btn btn-primary">{{ __('Save Password') }}</button>
+                    <button type="submit" class="btn btn-primary">{{ __('Save') }}</button>
                 </div>
             </form>
         </div>

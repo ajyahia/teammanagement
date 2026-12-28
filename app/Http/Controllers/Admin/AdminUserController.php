@@ -13,10 +13,41 @@ class AdminUserController extends Controller
     /**
      * Display a listing of employees.
      */
-    public function index()
+    public function index(Request $request)
     {
-        $employees = User::with('services')->where('role', 'employee')->paginate(10);
-        return view('admin.employees.index', compact('employees'));
+        $search = trim((string) $request->input('q'));
+        $status = $request->input('status', 'all');
+        $today = today()->toDateString();
+
+        $allEmployees = User::where('role', 'employee')->get();
+        $stats = [
+            'total' => $allEmployees->count(),
+            'active' => $allEmployees->filter(fn($e) => $e->isActive($today))->count(),
+            'inactive' => $allEmployees->filter(fn($e) => !$e->isActive($today))->count(),
+            'monthly_payroll' => $allEmployees
+                ->filter(fn($e) => $e->isActive($today) && $e->payment_type !== 'per_project')
+                ->sum('salary'),
+        ];
+
+        $query = User::with('services')
+            ->where('role', 'employee')
+            ->when($search !== '', function ($q) use ($search) {
+                $q->where(function ($w) use ($search) {
+                    $w->where('name', 'like', "%{$search}%")
+                      ->orWhere('username', 'like', "%{$search}%")
+                      ->orWhere('job_title', 'like', "%{$search}%");
+                });
+            })
+            ->when($status === 'active', fn($q) => $q->activeOn($today))
+            ->when($status === 'inactive', fn($q) => $q->whereNotNull('deactivated_at')->where('deactivated_at', '<=', $today));
+
+        $employees = $query
+            ->orderByRaw('deactivated_at IS NOT NULL')
+            ->orderBy('name', 'asc')
+            ->paginate(15)
+            ->withQueryString();
+
+        return view('admin.employees.index', compact('employees', 'stats', 'search', 'status'));
     }
 
     /**
@@ -53,7 +84,7 @@ class AdminUserController extends Controller
             $user->services()->sync($validatedData['services']);
         }
 
-        return redirect()->route('admin.employees.index')->with('success', 'Employee created successfully.');
+        return redirect()->route('admin.employees.index')->with('success', __('Employee created successfully.'));
     }
 
     /**
@@ -98,7 +129,7 @@ class AdminUserController extends Controller
             $employee->services()->detach();
         }
 
-        return redirect()->route('admin.employees.index')->with('success', 'Employee updated successfully.');
+        return redirect()->route('admin.employees.index')->with('success', __('Employee updated successfully.'));
     }
 
     /**
@@ -111,7 +142,7 @@ class AdminUserController extends Controller
         }
 
         $employee->delete();
-        return redirect()->route('admin.employees.index')->with('success', 'Employee deleted successfully.');
+        return redirect()->route('admin.employees.index')->with('success', __('Employee deleted successfully.'));
     }
 
     /**

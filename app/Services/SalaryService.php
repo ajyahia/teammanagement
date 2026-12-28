@@ -12,35 +12,52 @@ use Carbon\Carbon;
 
 class SalaryService
 {
+    /** Standard monthly working days used to calculate daily rate (salary / 26). */
+    public const STANDARD_WORKING_DAYS = 26;
+
+    /** Monthly commitment bonus rate (5% when zero unexcused absences & zero late days). */
+    public const COMMITMENT_BONUS_RATE = 0.05;
+
     /**
-     * Calculate expected working days in a month.
+     * Expected working days in a month (fixed 26 standard working days).
      */
     public function calculateExpectedWorkingDays($month, $year)
     {
-        $weeklyHolidaysJson = Setting::getVal('weekly_holidays', '[]');
-        $weeklyHolidays = json_decode($weeklyHolidaysJson, true) ?? [];
+        return self::STANDARD_WORKING_DAYS;
+    }
 
-        $specificHolidays = SpecificHoliday::whereYear('date', $year)
-            ->whereMonth('date', $month)
-            ->get()
-            ->map(fn($h) => $h->date->format('Y-m-d'))
-            ->toArray();
+    /**
+     * Compute attendance metrics for a month's records:
+     * - Absent (without no_deduction) = 1.0 day deduction
+     * - Vacation (without no_deduction) = 0.5 day deduction
+     * - Present / Excused / no_deduction = 0 days deduction
+     * - Late days (is_late = true) disqualify from 5% commitment bonus
+     * - Holiday work (holiday_work = true) = 2x daily wage per day
+     * - Overtime hours = 2x compensatory credit hours
+     */
+    public function summarizeDeductionDays($records): array
+    {
+        $absent = $records->where('status', 'absent');
+        $vacation = $records->where('status', 'vacation');
 
-        $daysInMonth = Carbon::create($year, $month, 1)->daysInMonth;
+        $deductibleAbsent = $absent->filter(fn($r) => !$r->no_deduction)->count();
+        $deductibleVacation = $vacation->filter(fn($r) => !$r->no_deduction)->count();
+        $lateDays = $records->filter(fn($r) => (bool) $r->is_late)->count();
+        $holidayWorkDays = $records->filter(fn($r) => (bool) $r->holiday_work)->count();
+        $overtimeHours = round((float) $records->sum('overtime_hours'), 2);
 
-        $workingDays = 0;
-        for ($d = 1; $d <= $daysInMonth; $d++) {
-            $dateStr = sprintf('%04d-%02d-%02d', $year, $month, $d);
-            $timestamp = strtotime($dateStr);
-            $dayOfWeek = (int)date('w', $timestamp); // 0 (Sunday) to 6 (Saturday)
-
-            if (in_array($dayOfWeek, $weeklyHolidays)) continue;
-            if (in_array($dateStr, $specificHolidays)) continue;
-
-            $workingDays++;
-        }
-
-        return $workingDays;
+        return [
+            'absent_days' => $absent->count(),
+            'vacation_days' => $vacation->count(),
+            'deductible_absent_days' => $deductibleAbsent,
+            'deductible_vacation_days' => $deductibleVacation,
+            'deductible_days' => $deductibleAbsent + ($deductibleVacation * 0.5),
+            'late_days' => $lateDays,
+            'holiday_work_days' => $holidayWorkDays,
+            'overtime_hours' => $overtimeHours,
+            'overtime_credit_hours' => round($overtimeHours * 2, 2),
+            'commitment_eligible' => ($deductibleAbsent === 0 && $lateDays === 0),
+        ];
     }
 
     /**
@@ -53,31 +70,44 @@ class SalaryService
 
         $employees = User::where('role', 'employee')->activeInMonth($month, $year)->orderBy('name', 'asc')->get();
         $allAdjustments = SalaryAdjustment::where('month', (int)$month)->where('year', (int)$year)->get()->groupBy('user_id');
-        $absentRecords = AttendanceRecord::whereYear('date', $year)->whereMonth('date', $month)->where('status', 'absent')->get()->groupBy('user_id');
+        $attendanceRecords = AttendanceRecord::whereYear('date', $year)
+            ->whereMonth('date', $month)
+            ->get()
+            ->groupBy('user_id');
         $allPayments = SalaryPayment::where('month', (int)$month)->where('year', (int)$year)->get()->groupBy('user_id');
 
         $reports = [];
         foreach ($employees as $emp) {
-            $absentDays = $absentRecords->has($emp->id) ? $absentRecords->get($emp->id)->count() : 0;
+            $empRecords = $attendanceRecords->get($emp->id, collect());
+            $deductionSummary = $this->summarizeDeductionDays($empRecords);
             
             if ($emp->payment_type === 'per_project') {
                 $monthlyProjectsCount = $emp->projects()->whereYear('projects.created_at', $year)->whereMonth('projects.created_at', $month)->count();
                 $baseSalary = (float)$emp->project_rate * $monthlyProjectsCount;
-                $absentDeduction = 0.00; // No absent deduction for per-project workers
+                $absentDeduction = 0.00;
+                $holidayWorkBonus = 0.00;
+                $commitmentBonus = 0.00;
             } else {
                 $baseSalary = (float)$emp->salary;
                 $deductionPerDay = $expectedWorkingDays > 0 ? $baseSalary / $expectedWorkingDays : 0.00;
-                $absentDeduction = $deductionPerDay * $absentDays;
+                $absentDeduction = round($deductionPerDay * $deductionSummary['deductible_days'], 2);
+                $holidayWorkBonus = round($deductionPerDay * 2 * $deductionSummary['holiday_work_days'], 2);
+                $commitmentBonus = ($baseSalary > 0 && $deductionSummary['commitment_eligible'])
+                    ? round($baseSalary * self::COMMITMENT_BONUS_RATE, 2)
+                    : 0.00;
             }
 
             $userAdjustments = $allAdjustments->get($emp->id, collect());
-            $manualBonus = $userAdjustments->where('type', 'bonus')->sum('amount') + $userAdjustments->sum('bonus');
-            $manualDeduction = $userAdjustments->whereIn('type', ['deduction', 'advance'])->sum('amount') + $userAdjustments->sum('deduction');
+            $manualBonus = (float) ($userAdjustments->where('type', 'bonus')->sum('amount') + $userAdjustments->sum('bonus'));
+            $advances = (float) $userAdjustments->where('type', 'advance')->sum('amount');
+            $manualDeductionOnly = (float) ($userAdjustments->where('type', 'deduction')->sum('amount') + $userAdjustments->sum('deduction'));
+            $manualDeduction = $manualDeductionOnly + $advances;
 
-            $totalDeductions = $absentDeduction + $manualDeduction;
-            $totalBonuses = $manualBonus;
+            $deductionsWithoutAdvances = round($absentDeduction + $manualDeductionOnly, 2);
+            $totalDeductions = round($absentDeduction + $manualDeduction, 2);
+            $totalBonuses = round($manualBonus + $commitmentBonus + $holidayWorkBonus, 2);
 
-            $netSalary = $baseSalary - $totalDeductions + $totalBonuses;
+            $netSalary = round($baseSalary - $totalDeductions + $totalBonuses, 2);
 
             // Hide employees with absolutely no financial activity this month
             if ($baseSalary == 0 && $totalBonuses == 0 && $totalDeductions == 0 && !$allPayments->has($emp->id)) {
@@ -87,6 +117,19 @@ class SalaryService
             $reports[] = [
                 'employee' => $emp,
                 'base_salary' => $baseSalary,
+                'absent_deduction' => $absentDeduction,
+                'deductible_days' => $deductionSummary['deductible_days'],
+                'late_days' => $deductionSummary['late_days'],
+                'holiday_work_days' => $deductionSummary['holiday_work_days'],
+                'holiday_work_bonus' => $holidayWorkBonus,
+                'commitment_bonus' => $commitmentBonus,
+                'commitment_eligible' => $deductionSummary['commitment_eligible'],
+                'overtime_hours' => $deductionSummary['overtime_hours'],
+                'overtime_credit_hours' => $deductionSummary['overtime_credit_hours'],
+                'manual_bonus' => $manualBonus,
+                'manual_deduction' => $manualDeductionOnly,
+                'deductions_without_advances' => $deductionsWithoutAdvances,
+                'advances' => $advances,
                 'total_deductions' => $totalDeductions,
                 'total_bonuses' => $totalBonuses,
                 'net_salary' => $netSalary,
@@ -123,26 +166,32 @@ class SalaryService
 
         $expectedWorkingHours = $expectedWorkingDays * $shiftHours;
 
-        $absentDays = AttendanceRecord::where('user_id', $user->id)
+        $monthRecords = AttendanceRecord::where('user_id', $user->id)
             ->whereYear('date', $year)
             ->whereMonth('date', $month)
-            ->where('status', 'absent')
-            ->count();
+            ->get();
 
-        $presentDays = AttendanceRecord::where('user_id', $user->id)
-            ->whereYear('date', $year)
-            ->whereMonth('date', $month)
-            ->where('status', 'present')
-            ->count();
+        $deductionSummary = $this->summarizeDeductionDays($monthRecords);
+        $attendanceSummary = app(AttendanceService::class)->summary($user, (int)$month, (int)$year);
+
+        $absentDays = $deductionSummary['absent_days'];
+        $vacationDays = $deductionSummary['vacation_days'];
+        $presentDays = $attendanceSummary['present'];
 
         if ($user->payment_type === 'per_project') {
             $monthlyProjectsCount = $user->projects()->whereYear('projects.created_at', $year)->whereMonth('projects.created_at', $month)->count();
             $baseSalary = (float)$user->project_rate * $monthlyProjectsCount;
             $absentDeduction = 0.00;
+            $holidayWorkBonus = 0.00;
+            $commitmentBonus = 0.00;
         } else {
             $baseSalary = (float)$user->salary;
             $deductionPerDay = $expectedWorkingDays > 0 ? $baseSalary / $expectedWorkingDays : 0.00;
-            $absentDeduction = $deductionPerDay * $absentDays;
+            $absentDeduction = round($deductionPerDay * $deductionSummary['deductible_days'], 2);
+            $holidayWorkBonus = round($deductionPerDay * 2 * $deductionSummary['holiday_work_days'], 2);
+            $commitmentBonus = ($baseSalary > 0 && $deductionSummary['commitment_eligible'])
+                ? round($baseSalary * self::COMMITMENT_BONUS_RATE, 2)
+                : 0.00;
         }
 
         $adjustments = SalaryAdjustment::where('user_id', $user->id)
@@ -151,20 +200,37 @@ class SalaryService
             ->orderBy('created_at', 'desc')
             ->get();
 
-        $manualBonus = $adjustments->where('type', 'bonus')->sum('amount') + $adjustments->sum('bonus');
-        $manualDeduction = $adjustments->whereIn('type', ['deduction', 'advance'])->sum('amount') + $adjustments->sum('deduction');
+        $manualBonus = (float) ($adjustments->where('type', 'bonus')->sum('amount') + $adjustments->sum('bonus'));
+        $advances = (float) $adjustments->where('type', 'advance')->sum('amount');
+        $manualDeductionOnly = (float) ($adjustments->where('type', 'deduction')->sum('amount') + $adjustments->sum('deduction'));
+        $manualDeduction = $manualDeductionOnly + $advances;
 
-        $netSalary = $baseSalary - $absentDeduction - $manualDeduction + $manualBonus;
+        $totalBonuses = round($manualBonus + $commitmentBonus + $holidayWorkBonus, 2);
+        $netSalary = round($baseSalary - $absentDeduction - $manualDeduction + $totalBonuses, 2);
 
         return [
             'expected_working_days' => $expectedWorkingDays,
             'expected_working_hours' => $expectedWorkingHours,
             'shift_hours' => $shiftHours,
             'absent_days' => $absentDays,
+            'vacation_days' => $vacationDays,
+            'deductible_absent_days' => $deductionSummary['deductible_absent_days'],
+            'deductible_vacation_days' => $deductionSummary['deductible_vacation_days'],
+            'deductible_days' => $deductionSummary['deductible_days'],
+            'late_days' => $deductionSummary['late_days'],
+            'holiday_work_days' => $deductionSummary['holiday_work_days'],
+            'holiday_work_bonus' => $holidayWorkBonus,
+            'commitment_bonus' => $commitmentBonus,
+            'commitment_eligible' => $deductionSummary['commitment_eligible'],
+            'overtime_hours' => $deductionSummary['overtime_hours'],
+            'overtime_credit_hours' => $deductionSummary['overtime_credit_hours'],
             'present_days' => $presentDays,
             'absent_deduction' => $absentDeduction,
             'base_salary' => $baseSalary,
             'manual_bonus' => $manualBonus,
+            'total_bonuses' => $totalBonuses,
+            'advances' => $advances,
+            'manual_deduction_only' => $manualDeductionOnly,
             'manual_deduction' => $manualDeduction,
             'net_salary' => $netSalary,
             'adjustments' => $adjustments
