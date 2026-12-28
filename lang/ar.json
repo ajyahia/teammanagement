@@ -1057,5 +1057,11 @@
     "Expenses Log": "سجل المصروفات",
     "General": "عام",
     "Search expense...": "ابحث في المصروفات...",
-    "Category": "التصنيف"
+    "Category": "التصنيف",
+    "Total Salaries": "إجمالي المرتبات",
+    "Total Unpaid (Due)": "المتبقي المستحق",
+    "After deductions & bonuses": "بعد الخصومات والمكافآت",
+    "Paid in advance": "مدفوعة مقدماً",
+    "Advances + paid salaries": "سلف + مرتبات مدفوعة",
+    "Remaining to pay": "المتبقي للصرف"
 }

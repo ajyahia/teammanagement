@@ -182,9 +182,15 @@
 
     @php
         $reportsCol = collect($reports);
-        $totalPaid = $reportsCol->where('is_paid', true)->sum('net_salary');
-        $totalUnpaid = $reportsCol->where('is_paid', false)->sum('net_salary');
-        $totalAdvances = $reportsCol->sum('advances');
+        // Card 1: Total monthly salaries payable (base - deductions + bonuses, BEFORE subtracting advances)
+        $totalSalaries = $reportsCol->sum(fn($r) => (float) $r['base_salary'] - (float) ($r['deductions_without_advances'] ?? 0) + (float) $r['total_bonuses']);
+        // Card 2: Total advances already handed out this month
+        $totalAdvances = $reportsCol->sum(fn($r) => (float) ($r['advances'] ?? 0));
+        // Card 3: Total actually paid out so far (all advances + paid final salaries)
+        $paidFinalSalaries = $reportsCol->where('is_paid', true)->sum('net_salary');
+        $totalPaidOut = $totalAdvances + $paidFinalSalaries;
+        // Card 4: Remaining left to pay (unpaid net salaries = totalSalaries - totalPaidOut)
+        $totalRemaining = $reportsCol->where('is_paid', false)->sum('net_salary');
     @endphp
 
     <!-- Summary KPI Cards -->
@@ -192,7 +198,8 @@
         <div class="sal-kpi-card" style="border-top: 3px solid var(--color-primary);">
             <div>
                 <p style="color: var(--text-secondary); margin: 0 0 4px; font-size: 0.85rem;">{{ __('Total Salaries') }}</p>
-                <h3 style="margin: 0; color: var(--text-primary); font-family: var(--font-title); font-size: 1.45rem;">{{ number_format($totalPaid + $totalUnpaid, 2) }}</h3>
+                <h3 style="margin: 0; color: var(--text-primary); font-family: var(--font-title); font-size: 1.45rem;">{{ number_format($totalSalaries, 2) }}</h3>
+                <div style="font-size: 0.72rem; color: var(--text-secondary); margin-top: 2px;">{{ __('After deductions & bonuses') }}</div>
             </div>
             <div class="sal-kpi-icon" style="background: rgba(0, 158, 253, 0.12); color: var(--color-primary);">
                 <i class="ri-wallet-3-line"></i>
@@ -203,6 +210,7 @@
             <div>
                 <p style="color: var(--text-secondary); margin: 0 0 4px; font-size: 0.85rem;">{{ __('Total Advances') }}</p>
                 <h3 style="margin: 0; color: var(--orange); font-family: var(--font-title); font-size: 1.45rem;">{{ number_format($totalAdvances, 2) }}</h3>
+                <div style="font-size: 0.72rem; color: var(--text-secondary); margin-top: 2px;">{{ __('Paid in advance') }}</div>
             </div>
             <div class="sal-kpi-icon" style="background: rgba(245, 158, 11, 0.14); color: var(--orange);">
                 <i class="ri-hand-coin-line"></i>
@@ -212,7 +220,8 @@
         <div class="sal-kpi-card" style="border-top: 3px solid var(--green);">
             <div>
                 <p style="color: var(--text-secondary); margin: 0 0 4px; font-size: 0.85rem;">{{ __('Total Paid') }}</p>
-                <h3 style="margin: 0; color: var(--green); font-family: var(--font-title); font-size: 1.45rem;">{{ number_format($totalPaid, 2) }}</h3>
+                <h3 style="margin: 0; color: var(--green); font-family: var(--font-title); font-size: 1.45rem;">{{ number_format($totalPaidOut, 2) }}</h3>
+                <div style="font-size: 0.72rem; color: var(--text-secondary); margin-top: 2px;">{{ __('Advances + paid salaries') }}</div>
             </div>
             <div class="sal-kpi-icon" style="background: rgba(34, 197, 94, 0.12); color: var(--green);">
                 <i class="ri-checkbox-circle-line"></i>
@@ -222,7 +231,8 @@
         <div class="sal-kpi-card" style="border-top: 3px solid var(--red);">
             <div>
                 <p style="color: var(--text-secondary); margin: 0 0 4px; font-size: 0.85rem;">{{ __('Total Unpaid (Due)') }}</p>
-                <h3 style="margin: 0; color: var(--red); font-family: var(--font-title); font-size: 1.45rem;">{{ number_format($totalUnpaid, 2) }}</h3>
+                <h3 style="margin: 0; color: var(--red); font-family: var(--font-title); font-size: 1.45rem;">{{ number_format($totalRemaining, 2) }}</h3>
+                <div style="font-size: 0.72rem; color: var(--text-secondary); margin-top: 2px;">{{ __('Remaining to pay') }}</div>
             </div>
             <div class="sal-kpi-icon" style="background: rgba(239, 68, 68, 0.12); color: var(--red);">
                 <i class="ri-time-line"></i>
